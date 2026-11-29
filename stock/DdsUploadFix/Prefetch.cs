@@ -1,12 +1,11 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 
 namespace DdsUploadFix
 {
-    // AI-generated comment: Bounded file I/O only. No Unity object, decoder or GPU calls on these threads.
+    // The workers only handle file I/O. Decoding and GPU uploads stay with the stock loader.
     public sealed class FilePrefetch : IDisposable
     {
         sealed class Job
@@ -15,10 +14,10 @@ namespace DdsUploadFix
             public string Path;
             public long Length, Stamp, Reservation;
             public byte[] Bytes;
-            public bool Done, Taken;
+            public bool CheckingMetadata, MetadataReady, Done, Taken;
         }
 
-        readonly object gate = new object ();
+        readonly object gate = new object();
         readonly List<Job> jobs = new List<Job>();
         readonly Dictionary<string, Job> lookup = new Dictionary<string, Job>(StringComparer.OrdinalIgnoreCase);
         readonly Thread[] workers;
@@ -34,7 +33,7 @@ namespace DdsUploadFix
             budget = budgetBytes;
             foreach (string path in paths)
             {
-                string full = System.IO.Path.GetFullPath(path);
+                string full = Path.GetFullPath(path);
                 if (lookup.ContainsKey(full))
                     continue;
                 var job = new Job
@@ -71,12 +70,13 @@ namespace DdsUploadFix
             while (true)
             {
                 Job job;
+                bool checkMetadata;
                 lock (gate)
                 {
                     if (stopped || next >= jobs.Count)
                         return;
                     job = jobs[next];
-                    if (job.Taken)
+                    if (job.Taken || (job.MetadataReady && (job.Length < 0 || job.Length > budget)))
                     {
                         job.Done = true;
                         next++;
@@ -84,55 +84,51 @@ namespace DdsUploadFix
                         continue;
                     }
 
-                    try
+                    checkMetadata = !job.MetadataReady;
+                    if (checkMetadata)
                     {
-                        var info = new FileInfo(job.Path);
-                        job.Length = info.Length;
-                        job.Stamp = info.LastWriteTimeUtc.Ticks;
+                        if (job.CheckingMetadata)
+                        {
+                            Monitor.Wait(gate);
+                            continue;
+                        }
+
+                        job.CheckingMetadata = true;
                     }
-                    catch
+                    else
                     {
-                        job.Done = true;
+                        // Reserve in input order so a later file cannot block an earlier read.
+                        if (job.Length > budget - reserved)
+                        {
+                            Monitor.Wait(gate);
+                            continue;
+                        }
+
                         next++;
-                        Monitor.PulseAll(gate);
-                        continue;
-                    }
-
-                    if (job.Length > budget)
-                    {
-                        job.Done = true;
-                        next++;
-                        Monitor.PulseAll(gate);
-                        continue;
-                    }
-
-                    // AI-generated comment: Reserve in input order: later files cannot occupy the budget ahead of an earlier blocked job.
-                    if (reserved + job.Length > budget)
-                    {
-                        Monitor.Wait(gate);
-                        continue;
-                    }
-
-                    next++;
-                    job.Reservation = job.Length;
-                    reserved += job.Reservation;
-                    MaxReservedBytes = Math.Max(MaxReservedBytes, reserved);
-                }
-
-                byte[] bytes = null;
-                try
-                {
-                    lock (gate)
+                        job.Reservation = job.Length;
+                        reserved += job.Reservation;
+                        MaxReservedBytes = Math.Max(MaxReservedBytes, reserved);
                         DiskReads++;
-                    bytes = File.ReadAllBytes(job.Path);
-                    var info = new FileInfo(job.Path);
-                    if (bytes.LongLength != job.Length || info.Length != job.Length || info.LastWriteTimeUtc.Ticks != job.Stamp)
-                        bytes = null;
+                        Monitor.PulseAll(gate);
+                    }
                 }
-                catch
-                {
-                } // Original, current error is raised only when the main loader actually requests this file.
 
+                if (checkMetadata)
+                {
+                    long length, stamp;
+                    bool valid = TryGetMetadata(job.Path, out length, out stamp) && length <= int.MaxValue;
+                    lock (gate)
+                    {
+                        job.Length = valid ? length : -1;
+                        job.Stamp = stamp;
+                        job.MetadataReady = true;
+                        Monitor.PulseAll(gate);
+                    }
+
+                    continue;
+                }
+
+                byte[] bytes = ReadReserved(job);
                 lock (gate)
                 {
                     job.Done = true;
@@ -149,15 +145,68 @@ namespace DdsUploadFix
             }
         }
 
+        static bool TryGetMetadata(string path, out long length, out long stamp)
+        {
+            length = stamp = 0;
+            try
+            {
+                var info = new FileInfo(path);
+                length = info.Length;
+                stamp = info.LastWriteTimeUtc.Ticks;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        static bool IsCurrent(string path, Job job)
+        {
+            long length, stamp;
+            return TryGetMetadata(path, out length, out stamp) && length == job.Length && stamp == job.Stamp;
+        }
+
+        static byte[] ReadReserved(Job job)
+        {
+            try
+            {
+                byte[] bytes;
+                using (var input = new FileStream(job.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan))
+                {
+                    // A file can grow after a worker has reserved memory for it.
+                    if (input.Length != job.Length)
+                        return null;
+                    bytes = new byte[(int)job.Length];
+                    int offset = 0;
+                    while (offset < bytes.Length)
+                    {
+                        int read = input.Read(bytes, offset, bytes.Length - offset);
+                        if (read == 0)
+                            return null;
+                        offset += read;
+                    }
+                }
+
+                return IsCurrent(job.Path, job) ? bytes : null;
+            }
+            catch
+            {
+                // The actual loader read reports errors for files it requests.
+                return null;
+            }
+        }
+
         public byte[] Read(string path)
         {
-            Job job;
+            string full = Path.GetFullPath(path);
+            Job job = null;
             byte[] result = null;
             lock (gate)
             {
-                if (!stopped && lookup.TryGetValue(System.IO.Path.GetFullPath(path), out job) && !job.Taken)
+                if (!stopped && lookup.TryGetValue(full, out job) && !job.Taken)
                 {
-                    // AI-generated comment: A previous loader/plugin may skip files. Release skipped earlier reservations to avoid a full queue.
+                    // Release space for files skipped by the loader or another mod.
                     while (consumedBefore < job.Index)
                     {
                         Job earlier = jobs[consumedBefore++];
@@ -189,39 +238,27 @@ namespace DdsUploadFix
                         job.Reservation = 0;
                         Monitor.PulseAll(gate);
                     }
-
-                    if (result != null)
-                    {
-                        try
-                        {
-                            var info = new FileInfo(path);
-                            if (info.Length != job.Length || info.LastWriteTimeUtc.Ticks != job.Stamp)
-                            {
-                                DiscardedBytes += result.LongLength;
-                                result = null;
-                            }
-                        }
-                        catch
-                        {
-                            DiscardedBytes += result.LongLength;
-                            result = null;
-                        }
-                    }
                 }
+            }
 
-                if (result != null)
+            bool current = result != null && IsCurrent(full, job);
+            lock (gate)
+            {
+                if (current)
                 {
                     PrefetchedFiles++;
                     PrefetchedBytes += result.LongLength;
                 }
                 else
                 {
+                    if (result != null)
+                        DiscardedBytes += result.LongLength;
                     SynchronousReads++;
                     DiskReads++;
                 }
             }
 
-            return result ?? File.ReadAllBytes(path);
+            return current ? result : File.ReadAllBytes(path);
         }
 
         public void Dispose()
@@ -292,16 +329,15 @@ namespace DdsUploadFix
                 {
                     // AI-generated comment: KSP starts addons inside LoadObjects; its factory/driver already ran.
                     // Begin at the first actual DDS read and stop on the database-complete event.
+                    var resources = KerbalOverEngineering.Options.LoadingResources.Current;
                     var database = GameDatabase.Instance;
-                    if (database != null && !database.IsReady())
+                    if (resources.DdsBudget > 0 && database != null && !database.IsReady())
                     {
                         var paths = new List<string>();
                         foreach (var file in database.root.GetFiles(UrlDir.FileType.Texture))
                             if (string.Equals(file.fileExtension, "dds", StringComparison.OrdinalIgnoreCase))
                                 paths.Add(file.fullPath);
-                        var resources = KerbalOverEngineering.Options.LoadingResources.Current;
-                        if (resources.DdsBudget > 0)
-                            active = new FilePrefetch(paths, resources.DdsBudget, resources.Workers);
+                        active = new FilePrefetch(paths, resources.DdsBudget, resources.Workers);
                     }
                 }
                 catch (Exception ex)

@@ -14,8 +14,6 @@ namespace KerbalOverEngineering.Options
         float originalBudget;
         float writtenBudget;
         double previousTime;
-        double completedTime;
-        double debt;
         float sampledScale;
         float sampledStep;
         double referenceFrameSeconds;
@@ -47,22 +45,17 @@ namespace KerbalOverEngineering.Options
             return true;
         }
 
-        void FixedUpdate()
-        {
-            if (enabledOption && ownsBudget && !externalOverride)
-                completedTime += Time.fixedDeltaTime;
-        }
-
         void LateUpdate()
         {
+            if (!enabledOption || externalOverride) return;
             double now = clock.Elapsed.TotalSeconds;
             double elapsed = now - previousTime;
             previousTime = now;
 
-            if (!enabledOption || externalOverride) return;
             var vessel = FlightGlobals.ActiveVessel;
+            float scale = Time.timeScale;
             bool physicalFlight = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready
-                && vessel != null && vessel.loaded && !vessel.packed && Time.timeScale > 0f
+                && vessel != null && vessel.loaded && !vessel.packed && scale > 0f
                 && (TimeWarp.WarpMode == TimeWarp.Modes.LOW || TimeWarp.CurrentRate == 1f);
             if (!physicalFlight)
             {
@@ -70,12 +63,14 @@ namespace KerbalOverEngineering.Options
                 return;
             }
 
-            if (ownsBudget && (sampledScale != Time.timeScale || sampledStep != Time.fixedDeltaTime))
+            float step = Time.fixedDeltaTime;
+            if (ownsBudget && (sampledScale != scale || sampledStep != step))
             {
                 RestoreBudget();
                 return;
             }
-            if (ownsBudget && Time.maximumDeltaTime != writtenBudget)
+            float budget = Time.maximumDeltaTime;
+            if (ownsBudget && budget != writtenBudget)
             {
                 // Another component now controls the budget.
                 ownsBudget = false;
@@ -85,24 +80,13 @@ namespace KerbalOverEngineering.Options
             }
             if (!ownsBudget)
             {
-                originalBudget = Time.maximumDeltaTime;
+                originalBudget = budget;
                 ownsBudget = true;
                 // Skip the first sample after loading, packing, or unpausing.
                 writtenBudget = originalBudget;
-                sampledScale = Time.timeScale;
-                sampledStep = Time.fixedDeltaTime;
-                completedTime = 0;
-                debt = 0;
+                sampledScale = scale;
+                sampledStep = step;
                 stepCredit = 1;
-                return;
-            }
-
-            float scale = Time.timeScale;
-            float step = Time.fixedDeltaTime;
-            if (sampledScale != scale || sampledStep != step)
-            {
-                // Start a new accounting interval when the player changes warp.
-                RestoreBudget();
                 return;
             }
 
@@ -128,11 +112,8 @@ namespace KerbalOverEngineering.Options
                     double interval = System.Math.Max(referenceFrameSeconds, cap > 0 ? 1.0 / cap : 0);
                     // AI-generated comment: Bound accelerated batches by the observed 1x frame interval.
                     target = System.Math.Min(elapsed, interval) * scale;
-                    debt = 0;
                 }
             }
-            debt = System.Math.Max(0, debt + target - completedTime);
-            completedTime = 0;
 
             double fps = 1.0 / elapsed;
             double desiredSteps = TargetPhysicsRate(fps) * elapsed * scale;
@@ -151,8 +132,6 @@ namespace KerbalOverEngineering.Options
             if (ownsBudget && Time.maximumDeltaTime == writtenBudget)
                 Time.maximumDeltaTime = originalBudget;
             ownsBudget = false;
-            completedTime = 0;
-            debt = 0;
             stepCredit = 0;
         }
 

@@ -123,6 +123,10 @@ namespace KerbalOverEngineering.Options
 
             string CheckFeature(Feature feature)
             {
+#if KOE_MANAGED_ONLY
+                if (feature.Group != "Stock" || feature.Requirement == "Native")
+                    return "unavailable in the stock managed build";
+#endif
                 string problem = AssemblyProblem("Assembly-CSharp");
                 if (problem != null)
                     return problem;
@@ -138,6 +142,8 @@ namespace KerbalOverEngineering.Options
                     return AssemblyProblem("0Harmony", "212c5fc0-752a-439c-8523-73c986c00088") ?? FileProblem("GameData/000_Harmony/0Harmony.dll", "19ce60ac3280f72ec1751d36a40cb7e2fece2934df8345969dc7feb83bd633e4");
                 switch (feature.Requirement)
                 {
+                    case "ParallelThermalOcclusion":
+                        return Environment.ProcessorCount < 8 ? "requires 8 logical processors" : null;
                     case "Deferred":
                         return AssemblyProblem("Deferred");
                     case "Scatterer":

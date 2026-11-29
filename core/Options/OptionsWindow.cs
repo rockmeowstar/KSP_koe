@@ -200,6 +200,9 @@ namespace KerbalOverEngineering.Options
                 if (feature.Key == "Stock.PhysicsWarpPrecision")
                     GUILayout.Label("Uses the 1x physics step during physical warp for better accuracy. Extra CPU work can lower FPS during warp.",
                         new GUIStyle(GUI.skin.label) { wordWrap = true });
+                if (feature.Key == "Stock.ParallelThermalOcclusion")
+                    GUILayout.Label("Experimental. Uses spare CPU cores for sunlight and planetary heating on large vessels. Requires 8 logical processors and compatible stock occlusion passes.",
+                        new GUIStyle(GUI.skin.label) { wordWrap = true });
             }
             GUILayout.EndScrollView();
             GUILayout.EndHorizontal();

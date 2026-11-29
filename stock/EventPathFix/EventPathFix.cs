@@ -11,26 +11,33 @@ namespace KoeEventPathFix
     [KSPAddon(KSPAddon.Startup.Instantly, true)]
     public sealed class Bootstrap : MonoBehaviour
     {
+        const int MaxStageLists = 4;
+        const int MaxStageListCapacity = 1024;
+        const int MaxColliderMaskLength = 256;
+
         [ThreadStatic]
         static List<List<Part>> owned;
         [ThreadStatic]
         static Stack<List<Part>> free;
         [ThreadStatic]
-        static Stack<bool[]> colliderMasks;
-        static readonly Func<KerbalEVA, List<Collider>> Triggers = TriggerReader();
+        static bool[] colliderMask;
+        static Func<KerbalEVA, List<Collider>> triggers;
         static Func<KerbalEVA, List<Collider>> TriggerReader()
         {
+            var field = AccessTools.Field(typeof(KerbalEVA), "currentLadderTriggers");
+            if (field == null || field.IsStatic || field.FieldType != typeof(List<Collider>))
+                throw new MissingFieldException(typeof(KerbalEVA).FullName, "currentLadderTriggers");
             var method = new DynamicMethod("KOE_EvaTriggers", typeof(List<Collider>), new[] { typeof(KerbalEVA) }, typeof(Bootstrap), true);
             var il = method.GetILGenerator();
             il.Emit(OpCodes.Ldarg_0);
-            il.Emit(OpCodes.Ldfld, AccessTools.Field(typeof(KerbalEVA), "currentLadderTriggers"));
+            il.Emit(OpCodes.Ldfld, field);
             il.Emit(OpCodes.Ret);
             return (Func<KerbalEVA, List<Collider>>)method.CreateDelegate(typeof(Func<KerbalEVA, List<Collider>>));
         }
 
         public void Awake()
         {
-            Install("Stock.StageListReuse", typeof(KSP.UI.Screens.StageManager), "ActivateStage", "StageLists", "EnterStage", "LeaveStage");
+            Install("Stock.StageListReuse", typeof(StageManager), "ActivateStage", "StageLists", "EnterStage", "LeaveStage");
             Install("Stock.EvaTriggerListReuse", typeof(KerbalEVA), "CheckLadderTriggers", null, "LadderTriggers", null);
             Install("Stock.PropellantGaugeLookup", typeof(ModuleEngines), "UpdatePropellantGauge", "GaugeLookup", null, null);
             Destroy(this);
@@ -48,6 +55,8 @@ namespace KoeEventPathFix
                 var method = AccessTools.DeclaredMethod(type, name);
                 if (method == null || Harmony.GetPatchInfo(method) != null)
                     throw new NotSupportedException("Missing/already patched " + name);
+                if (key == "Stock.EvaTriggerListReuse")
+                    triggers = TriggerReader();
                 harmony.Patch(
                     method,
                     prefix == null ? null : new HarmonyMethod(typeof(Bootstrap), prefix),
@@ -79,7 +88,8 @@ namespace KoeEventPathFix
                     var list = owned[owned.Count - 1];
                     owned.RemoveAt(owned.Count - 1);
                     list.Clear();
-                    free.Push(list);
+                    if (list.Capacity <= MaxStageListCapacity && free.Count < MaxStageLists)
+                        free.Push(list);
                 }
 
             return __exception;
@@ -88,7 +98,7 @@ namespace KoeEventPathFix
         public static List<Part> RentStage()
         {
             if (free == null)
-                free = new Stack<List<Part>>();
+                free = new Stack<List<Part>>(MaxStageLists);
             var list = free.Count == 0 ? new List<Part>() : free.Pop();
             owned.Add(list);
             return list;
@@ -96,15 +106,17 @@ namespace KoeEventPathFix
 
         public static IEnumerable<CodeInstruction> StageLists(IEnumerable<CodeInstruction> source)
         {
+            var constructor = AccessTools.Constructor(typeof(List<Part>), Type.EmptyTypes);
+            var rent = AccessTools.Method(typeof(Bootstrap), "RentStage");
             int count = 0;
             foreach (var instruction in source)
             {
                 if (instruction.opcode == OpCodes.Newobj
-                    && Equals(instruction.operand, AccessTools.Constructor(typeof(List<Part>), Type.EmptyTypes)))
+                    && Equals(instruction.operand, constructor))
                 {
                     var copy = new CodeInstruction(instruction);
                     copy.opcode = OpCodes.Call;
-                    copy.operand = AccessTools.Method(typeof(Bootstrap), "RentStage");
+                    copy.operand = rent;
                     count++;
                     yield return copy;
                 }
@@ -121,6 +133,7 @@ namespace KoeEventPathFix
             var dictionary = typeof(Dictionary<Propellant, ProtoStageIconInfo>);
             var contains = AccessTools.Method(dictionary, "ContainsKey");
             var get = AccessTools.PropertyGetter(dictionary, "Item");
+            var tryGetValue = AccessTools.Method(dictionary, "TryGetValue");
             var value = generator.DeclareLocal(typeof(ProtoStageIconInfo));
             int tests = 0, reads = 0;
             foreach (var instruction in source)
@@ -131,7 +144,7 @@ namespace KoeEventPathFix
                     address.labels.AddRange(instruction.labels);
                     address.blocks.AddRange(instruction.blocks);
                     yield return address;
-                    yield return new CodeInstruction(OpCodes.Callvirt, AccessTools.Method(dictionary, "TryGetValue"));
+                    yield return new CodeInstruction(OpCodes.Callvirt, tryGetValue);
                     tests++;
                 }
                 else if (instruction.Calls(get))
@@ -154,40 +167,61 @@ namespace KoeEventPathFix
 
         static bool LadderTriggers(KerbalEVA __instance)
         {
-            var source = Triggers(__instance);
-            if (source.Count == 0)
+            var source = triggers(__instance);
+            int count = source.Count;
+            int write = 0;
+            for (; write < count; write++)
+            {
+                var collider = source[write];
+                if (collider != null && !collider.enabled)
+                    break;
+            }
+            if (write == count)
                 return false;
-            if (colliderMasks == null)
-                colliderMasks = new Stack<bool[]>();
-            var remove = colliderMasks.Count == 0 ? new bool[source.Count] : colliderMasks.Pop();
-            if (remove.Length < source.Count)
-                Array.Resize(ref remove, Math.Max(source.Count, remove.Length * 2));
+
+            int start = write + 1;
+            int tailCount = count - start;
+            if (tailCount == 0)
+            {
+                source.RemoveAt(write);
+                return false;
+            }
+
+            var remove = RentColliderMask(tailCount);
             try
             {
-                // AI-generated comment: Finish all potentially throwing native reads before mutating
-                // the list, as stock does. Stable compaction retains null/destroyed
-                // entries and duplicates of enabled colliders in original order.
-                int count = source.Count;
-                for (int i = 0; i < count; i++)
-                    remove[i] = source[i] != null && !source[i].enabled;
-                int write = 0;
-                for (int read = 0; read < count; read++)
-                    if (!remove[read])
-                    {
-                        if (write != read)
-                            source[write] = source[read];
-                        write++;
-                    }
-
-                if (write != count)
-                    source.RemoveRange(write, count - write);
+                // Finish the native reads before changing the list, as stock does.
+                for (int i = 0; i < tailCount; i++)
+                {
+                    var collider = source[start + i];
+                    remove[i] = collider != null && !collider.enabled;
+                }
+                for (int i = 0; i < tailCount; i++)
+                    if (!remove[i])
+                        source[write++] = source[start + i];
+                source.RemoveRange(write, count - write);
             }
             finally
             {
-                colliderMasks.Push(remove);
+                if (remove.Length <= MaxColliderMaskLength && (colliderMask == null || colliderMask.Length < remove.Length))
+                    colliderMask = remove;
             }
 
             return false;
+        }
+
+        static bool[] RentColliderMask(int count)
+        {
+            if (count > MaxColliderMaskLength)
+                return new bool[count];
+
+            var mask = colliderMask;
+            colliderMask = null;
+            if (mask != null && mask.Length >= count)
+                return mask;
+
+            int growth = mask == null ? 8 : Math.Min(MaxColliderMaskLength, mask.Length * 2);
+            return new bool[Math.Max(count, growth)];
         }
     }
 }

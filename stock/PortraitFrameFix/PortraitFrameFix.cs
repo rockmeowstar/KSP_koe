@@ -14,12 +14,15 @@ namespace KerbalOverEngineering.Portraits
     public sealed class PortraitFrameFix : MonoBehaviour
     {
         const string Id = "KerbalOverEngineering.PortraitFrameFix";
-        static readonly FieldInfo CabinPortrait = AccessTools.Field(typeof(Kerbal), "portrait");
-        static readonly FieldInfo EvaPortrait = AccessTools.Field(typeof(KerbalEVA), "portrait");
+        const string FullRateKey = "Stock.PortraitFullRate";
+        const string HiddenCullKey = "Stock.PortraitHiddenCull";
+        static readonly Func<bool> AlwaysVisible = () => true;
+        static Func<object, KerbalPortrait> cabinPortrait, evaPortrait;
         public void Awake()
         {
-            if (!KerbalOverEngineering.Options.Settings.Enabled("Stock.PortraitFullRate")
-                && !KerbalOverEngineering.Options.Settings.Enabled("Stock.PortraitHiddenCull"))
+            bool fullRate = KerbalOverEngineering.Options.Settings.Enabled(FullRateKey);
+            bool hiddenCull = KerbalOverEngineering.Options.Settings.Enabled(HiddenCullKey);
+            if (!fullRate && !hiddenCull)
             {
                 Destroy(this);
                 return;
@@ -28,8 +31,11 @@ namespace KerbalOverEngineering.Portraits
             try
             {
                 var harmony = new Harmony(Id);
-                if (CabinPortrait == null || EvaPortrait == null)
-                    throw new MissingFieldException("portrait");
+                if (hiddenCull)
+                {
+                    cabinPortrait = PortraitFieldReader.Bind(typeof(Kerbal));
+                    evaPortrait = PortraitFieldReader.Bind(typeof(KerbalEVA));
+                }
                 foreach (Type type in new[]
                 {
                     typeof(Kerbal),
@@ -44,18 +50,18 @@ namespace KerbalOverEngineering.Portraits
                     harmony.Patch(method, postfix: new HarmonyMethod(typeof(PortraitFrameFix), "Wrap"));
                 }
 
-                if (KerbalOverEngineering.Options.Settings.Enabled("Stock.PortraitHiddenCull"))
+                if (hiddenCull)
                     harmony.Patch(
                         AccessTools.Method(typeof(KerbalPortrait), "RectContainment_OnContainmentChanged"),
                         postfix: new HarmonyMethod(typeof(PortraitFrameFix), "PartialVisible")
                     );
-                KerbalOverEngineering.Options.LiveOptions.Register("Stock.PortraitFullRate",
-                    KerbalOverEngineering.Options.Settings.Enabled("Stock.PortraitFullRate"), value => true);
-                Debug.Log("[PortraitFrameFix] enabled: visible portraits every frame, hidden portraits no render; original cameras retained");
+                KerbalOverEngineering.Options.LiveOptions.Register(FullRateKey, fullRate, value => true);
+                Debug.Log("[PortraitFrameFix] Full-rate portraits " + (fullRate ? "on" : "off")
+                    + ", hidden portrait culling " + (hiddenCull ? "on" : "off"));
             }
             catch (Exception error)
             {
-                KerbalOverEngineering.Options.LiveOptions.Unregister("Stock.PortraitFullRate");
+                KerbalOverEngineering.Options.LiveOptions.Unregister(FullRateKey);
                 new Harmony(Id).UnpatchAll(Id);
                 Debug.LogError("[PortraitFrameFix] disabled: " + error);
             }
@@ -74,35 +80,34 @@ namespace KerbalOverEngineering.Portraits
             if (__result == null)
                 return;
             var owner = (UnityEngine.Object)__instance;
-            FieldInfo field = __instance is Kerbal ? CabinPortrait : EvaPortrait;
-            var visibility = new Visibility(__instance, field);
-            bool cullAtStart = KerbalOverEngineering.Options.Settings.Enabled("Stock.PortraitHiddenCull");
-            bool fullRateAtStart = KerbalOverEngineering.Options.Settings.Enabled("Stock.PortraitFullRate");
-            __result = FrameCycle.Run(__result, () => owner != null, () => !cullAtStart
-                || visibility.Visible(), wait => LiveValue("Stock.PortraitFullRate", fullRateAtStart)
-                && wait is WaitForSeconds);
+            Func<bool> visible = AlwaysVisible;
+            if (KerbalOverEngineering.Options.Settings.Enabled(HiddenCullKey))
+                visible = new Visibility(owner, __instance is Kerbal ? cabinPortrait : evaPortrait).Visible;
+            bool fullRateAtStart = KerbalOverEngineering.Options.Settings.Enabled(FullRateKey);
+            __result = FrameCycle.Run(__result, () => owner != null, visible,
+                wait => wait is WaitForSeconds && LiveValue(fullRateAtStart));
         }
 
-        static bool LiveValue(string key, bool fallback)
+        static bool LiveValue(bool fallback)
         {
             bool current;
-            return KerbalOverEngineering.Options.LiveOptions.TryGet(key, out current) ? current : fallback;
+            return KerbalOverEngineering.Options.LiveOptions.TryGet(FullRateKey, out current) ? current : fallback;
         }
 
         sealed class Visibility
         {
             readonly object owner;
-            readonly FieldInfo field;
+            readonly Func<object, KerbalPortrait> readPortrait;
             readonly Vector3[] corners = new Vector3[4];
-            public Visibility(object owner, FieldInfo field)
+            public Visibility(object owner, Func<object, KerbalPortrait> readPortrait)
             {
                 this.owner = owner;
-                this.field = field;
+                this.readPortrait = readPortrait;
             }
 
             public bool Visible()
             {
-                var portrait = field.GetValue(owner) as KerbalPortrait;
+                var portrait = readPortrait(owner);
                 if (portrait == null || !portrait.isActiveAndEnabled)
                     return false;
                 RawImage image = portrait.portrait;
@@ -114,9 +119,7 @@ namespace KerbalOverEngineering.Portraits
                 Canvas root = canvas.rootCanvas;
                 Camera camera = root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
                 Rect bounds = Bounds(image.rectTransform, camera);
-                Rect visible = new Rect(0, 0, Screen.width, Screen.height);
-                if (camera != null)
-                    visible = camera.pixelRect;
+                Rect visible = camera == null ? new Rect(0, 0, Screen.width, Screen.height) : camera.pixelRect;
                 if (!Overlap(bounds, visible))
                     return false;
                 var detector = portrait.rectContainment;

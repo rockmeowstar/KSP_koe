@@ -19,9 +19,9 @@ static class OptionStoreTests
         try
         {
             Check(
-                Catalog.Features.Length == 78
-                && Catalog.Features.Select(f => f.Key).Distinct().Count() == 78,
-                "The option catalog must contain 78 distinct feature keys."
+                Catalog.Features.Length == 79
+                && Catalog.Features.Select(f => f.Key).Distinct().Count() == 79,
+                "The option catalog must contain 79 distinct feature keys."
             );
             var first = new OptionStore(path, f => f.Group == "EVE" ? "EVE missing" : null);
             Check(first.Enabled("ParallaxContinued.CertifiedMeshReuse"), "Accepted Parallax mesh reuse defaults on when supported");
@@ -38,6 +38,7 @@ static class OptionStoreTests
             Check(first.Enabled("Stock.DeltaVResetIndex"), "Accepted delta-V reset index defaults on when supported");
             Check(first.Enabled("Stock.RealtimePhysicsCatchup"), "Accepted real-time physics catch-up defaults on");
             Check(first.Enabled("Stock.PhysicsWarpPrecision"), "Physical warp precision defaults on when catch-up is supported");
+            Check(!first.Enabled("Stock.ParallelThermalOcclusion"), "Parallel thermal occlusion is opt-in");
             Check(!Catalog.Features.Any(f => f.Key == "Stock.AxisGroupParallel" || f.Key == "KSPCommunityFixes.RendererTreeBatch"), "Unaccepted parallel experiments are absent from the release catalog");
             Check(first.Enabled("FAR.ExposurePoolReset") && first.Enabled("Stock.OverlayCameraCleanup") && first.Enabled("Deferred.SsrResourceCleanup"), "Supported lifetime corrections default on");
             Check(first.Enabled("CameraTools.ToolbarLifetime"), "Supported toolbar ownership correction defaults on");

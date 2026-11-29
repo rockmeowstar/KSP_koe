@@ -45,6 +45,8 @@ KOE optimizes loading, resource handling, scene updates and rendering in KSP and
 
 The release also removes the global check against one specific `Assembly-CSharp` build; individual dependency checks remain. Existing configs keep their choices: enable both physics options manually or back up and remove `Options.cfg` to regenerate supported defaults, then restart KSP. The settings tabs now show a version notice when an installed mod is older than the version used during development.
 
+`Stock.ParallelThermalOcclusion` is an opt-in experiment for KSP 1.12.5. It uses up to eight concurrent tasks to calculate independent sunlight and planetary heating overlaps on vessels with at least 577 thermal parts, after detecting a long occlusion pass. Workers receive geometry snapshots. The main thread applies the stock subtraction order, cutoff and occluder selection. The feature requires at least eight logical processors and yields to other patches that own the stock occlusion passes, including KSPCommunityFixes' `FlightIntegratorPerf`. Enable it under **Stock** and restart KSP. Rigidbody, joint and collision simulation remain in Unity's solver.
+
 **0.16.0** adds a KOE toolbar button for editing settings in-game. Most changes require restarting KSP; the window indicates which options can apply immediately. The banners at the top retain historical measurements; the 0.16.2 chart above shows the latest run.
 
 **0.15.8** brings together the accepted rendering and loading fixes:
@@ -247,12 +249,19 @@ Use Windows PowerShell with a local KSP installation. Native GPU checks require 
 ```powershell
 .\tests\Test-EventPaths.ps1 -GamePath "D:\Games\Kerbal Space Program"
 .\tests\Test-DeltaVReadBatch.ps1 -GamePath "D:\Games\Kerbal Space Program"
+.\tests\Test-ParallelThermalOcclusion.ps1 -GamePath "D:\Games\Kerbal Space Program"
 .\tests\Test-Compatibility.ps1 -GamePath "D:\Games\Kerbal Space Program"
 .\tests\Test-DragReduction.ps1
 .\tests\Test-DlcCache.ps1
 ```
 
 </details>
+
+Build the stock managed development package with the installed KSP 1.12.5 and Harmony assemblies. The ZIP goes to `dist/KerbalOverEngineering-managed-dev.zip`. Install it in a separate stock test copy with Harmony. Use `Build.ps1` with its default arguments for the full native and mod integration release.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -ManagedOnly -GamePath "D:\Games\Kerbal Space Program"
+```
 
 ## Code style and engineering standards
 

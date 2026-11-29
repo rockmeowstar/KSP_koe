@@ -11,7 +11,7 @@ using UnityEngine;
 
 static class EventPathTests
 {
-    static string game, root;
+    static string game, optionsAssembly;
     static int checks;
     static void Check(bool value, string message)
     {
@@ -42,7 +42,7 @@ static class EventPathTests
         }
 
         if (file == "KerbalOverEngineering.Options.dll")
-            return Assembly.Load(File.ReadAllBytes(Path.Combine(root, "dist/GameData/KerbalOverEngineering/Plugins", file)));
+            return Assembly.Load(File.ReadAllBytes(optionsAssembly));
         string[] paths = Directory.GetFiles(Path.Combine(game, "GameData"), "*" + file, SearchOption.AllDirectories);
         if (paths.Length == 1)
             return Assembly.Load(File.ReadAllBytes(paths[0]));
@@ -54,9 +54,9 @@ static class EventPathTests
         try
         {
             game = args[0];
-            root = args.Length > 1 ? args[1] : Environment.GetEnvironmentVariable("KOE_EVENT_TEST_ROOT");
+            optionsAssembly = args[1];
             AppDomain.CurrentDomain.AssemblyResolve += Resolve;
-            Run();
+            Run(args.Length > 2 && args[2] == "--stock-only");
             Console.WriteLine("Event paths: " + checks + " static checks passed.");
             return 0;
         }
@@ -88,7 +88,7 @@ static class EventPathTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static void Run()
+    static void Run(bool stockOnly)
     {
         var request = Method(typeof(ModuleEngines), "RequestPropellant");
         var old = PatchProcessor.GetOriginalInstructions(request);
@@ -111,6 +111,13 @@ static class EventPathTests
         Check(gaugeNew.Any(c => c.operand is MethodInfo && ((MethodInfo)c.operand).Name == "TryGetValue"), "Gauge lookup changed");
         Negative(() => KoeEventPathFix.Bootstrap.GaugeLookup(new CodeInstruction[0], dm.GetILGenerator())
             .ToList(), "Unknown gauge IL rejected");
+        StagePool();
+        SpareColliderMask();
+        PortraitReader();
+        LiveFuel();
+        if (stockOnly)
+            return;
+
         foreach (var item in new[]
         {
             new[]
@@ -175,8 +182,6 @@ static class EventPathTests
             .ToList(),
             "Unknown renderer visit rejected"
         );
-        StagePool();
-        LiveFuel();
         SortParity();
         if (Type.GetType("Mono.Runtime") != null)
             BindPatches();
@@ -209,6 +214,53 @@ static class EventPathTests
         Check(second.Count == 0 && first.Count == 1, "Nested cleanup preserves parent");
         leave.Invoke(null, new[] { outer[0], null });
         Check(first.Count == 0, "Outer cleanup releases references");
+
+        enter.Invoke(null, outer);
+        var large = KoeEventPathFix.Bootstrap.RentStage();
+        large.Capacity = 2048;
+        large.Add(null);
+        for (int i = 0; i < 16; i++)
+            KoeEventPathFix.Bootstrap.RentStage();
+        leave.Invoke(null, new[] { outer[0], null });
+        var pool = (Stack<List<Part>>)AccessTools.Field(type, "free").GetValue(null);
+        Check(large.Count == 0 && !pool.Contains(large), "Oversized staging list cleared and released");
+        Check(pool.Count == 4 && pool.All(list => list.Count == 0), "Staging pool keeps at most four empty lists");
+    }
+
+    static void SpareColliderMask()
+    {
+        var type = typeof(KoeEventPathFix.Bootstrap);
+        var eva = (KerbalEVA)FormatterServices.GetUninitializedObject(typeof(KerbalEVA));
+        GC.SuppressFinalize(eva);
+        var source = Enumerable.Repeat<Collider>(null, 12).ToList();
+        AccessTools.Field(typeof(KerbalEVA), "currentLadderTriggers").SetValue(eva, source);
+        var read = (Func<KerbalEVA, List<Collider>>)Method(type, "TriggerReader").Invoke(null, null);
+        Check(ReferenceEquals(read(eva), source), "EVA reader resolves the stock trigger list");
+
+        var cache = AccessTools.Field(type, "colliderMask");
+        var rent = Method(type, "RentColliderMask");
+        var spare = new bool[16];
+        cache.SetValue(null, spare);
+        var large = (bool[])rent.Invoke(null, new object[] { 1024 });
+        Check(large.Length == 1024 && ReferenceEquals(cache.GetValue(null), spare), "Oversized EVA scan keeps ordinary scratch available");
+        Check(ReferenceEquals(rent.Invoke(null, new object[] { 12 }), spare) && cache.GetValue(null) == null,
+            "Ordinary EVA scratch is reusable and exclusively rented");
+    }
+
+    static void PortraitReader()
+    {
+        foreach (var type in new[] { typeof(Kerbal), typeof(KerbalEVA) })
+        {
+            var read = KerbalOverEngineering.Portraits.PortraitFieldReader.Bind(type);
+            var field = AccessTools.Field(type, "portrait");
+            var owner = FormatterServices.GetUninitializedObject(type);
+            var portrait = FormatterServices.GetUninitializedObject(field.FieldType);
+            GC.SuppressFinalize(owner);
+            GC.SuppressFinalize(portrait);
+            Check(ReferenceEquals(read(owner), null), "Portrait reader preserves null for " + type.Name);
+            field.SetValue(owner, portrait);
+            Check(ReferenceEquals(read(owner), portrait), "Portrait reader sees reassignment for " + type.Name);
+        }
     }
 
     static void LiveFuel()
