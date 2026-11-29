@@ -27,13 +27,14 @@ namespace PngPipelineFix
         }
 
         static readonly long Budget = KerbalOverEngineering.Options.LoadingResources.Current.PngBudget;
+        static readonly byte[] PngHeader = { 137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82 };
         static readonly List<Job> jobs = new List<Job>();
         static readonly Dictionary<string, Job> lookup = new Dictionary<string, Job>(StringComparer.OrdinalIgnoreCase);
         static readonly Dictionary<UnityWebRequest, Job> sent = new Dictionary<UnityWebRequest, Job>();
         static bool initialized, stopped;
         static int next, residents, consumedBefore;
         static long reserved;
-        public static readonly int Window = KerbalOverEngineering.Options.LoadingResources.Current.DecodeWindow;
+        public static readonly int Window = Budget > 0 ? KerbalOverEngineering.Options.LoadingResources.Current.DecodeWindow : 0;
         public static readonly long QueueWindow = Window;
         public static long Uses, ReadyAtUse, Started, Fallback, PeakResident, PeakReserved;
         static void Init()
@@ -68,29 +69,9 @@ namespace PngPipelineFix
             using (var input = File.OpenRead(path))
                 if (input.Read(header, 0, header.Length) != header.Length)
                     return 0;
-            byte[] signature =
-            {
-                137,
-                80,
-                78,
-                71,
-                13,
-                10,
-                26,
-                10
-            };
-            for (int i = 0; i < signature.Length; i++)
-                if (header[i] != signature[i])
+            for (int i = 0; i < PngHeader.Length; i++)
+                if (header[i] != PngHeader[i])
                     return 0;
-            if (header[8] != 0
-                || header[9] != 0
-                || header[10] != 0
-                || header[11] != 13
-                || header[12] != 73
-                || header[13] != 72
-                || header[14] != 68
-                || header[15] != 82)
-                return 0;
             long w = 0, h = 0;
             for (int i = 16; i < 20; i++)
                 w = (w << 8) | header[i];
@@ -222,7 +203,7 @@ namespace PngPipelineFix
 
         public static void Wrap(ref IEnumerator __result, FileInfo file)
         {
-            if (!stopped)
+            if (Window > 0 && !stopped)
                 __result = Run(__result, file.FullName);
         }
 
@@ -323,7 +304,7 @@ namespace PngPipelineFix
         public static readonly EventVoid.OnEvent CompletionCallback = listener.End;
         public static void Apply()
         {
-            if (!KerbalOverEngineering.Options.Settings.Enabled("Stock.PngPipeline"))
+            if (!KerbalOverEngineering.Options.Settings.Enabled("Stock.PngPipeline") || Pipeline.Window == 0)
                 return;
             if (harmony != null)
                 return;

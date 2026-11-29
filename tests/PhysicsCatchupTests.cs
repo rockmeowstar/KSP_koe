@@ -79,9 +79,8 @@ static class PhysicsCatchupTests
     {
         instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(instance, null);
     }
-    static void Frame(RealtimePhysicsCatchup target, double seconds, int steps)
+    static void Frame(RealtimePhysicsCatchup target, double seconds)
     {
-        for (int i=0;i<steps;i++) Invoke(target,"FixedUpdate");
         var timer=(System.Diagnostics.Stopwatch)Field(target,"clock");
         target.GetType().GetField("previousTime",BindingFlags.Instance|BindingFlags.NonPublic)
             .SetValue(target,timer.Elapsed.TotalSeconds-seconds);
@@ -124,46 +123,46 @@ static class PhysicsCatchupTests
             UnityEngine.Time.fixedDeltaTime=.02f;
             var target=new RealtimePhysicsCatchup();
             target.Awake();
-            Frame(target,1.0/fps,0);
+            Frame(target,1.0/fps);
             foreach (int warp in new[] {3,1,2,4,1})
             {
                 UnityEngine.Time.timeScale=warp;
                 UnityEngine.Time.fixedDeltaTime=.02f*warp;
                 // Simulate Unity clamping the maximum budget during a warp change.
                 UnityEngine.Time.maximumDeltaTime=Math.Max(.04f,UnityEngine.Time.fixedDeltaTime);
-                Frame(target,1.0/fps,1);
+                Frame(target,1.0/fps);
                 Check(!(bool)Field(target,"externalOverride"),"warp incorrectly classified as external override");
-                Check((double)Field(target,"debt")==0,"old warp debt retained");
-                Frame(target,1.0/fps,0);
-                Frame(target,1.0/fps,1);
+                Check((double)Field(target,"stepCredit")==((bool)Field(target,"ownsBudget") ? 1 : 0),"old warp step credit retained");
+                Frame(target,1.0/fps);
+                Frame(target,1.0/fps);
                 Check(UnityEngine.Time.maximumDeltaTime>=UnityEngine.Time.fixedDeltaTime,"budget smaller than step");
                 Check(UnityEngine.Time.fixedDeltaTime==.02f*warp,"fixed step modified");
                 Check(UnityEngine.Time.timeScale==warp,"warp modified");
-                Check((double)Field(target,"debt")>=0,"negative debt");
+                Check((double)Field(target,"stepCredit")>=0 && (double)Field(target,"stepCredit")<=1,"step credit escaped its range");
                 target.OnDisable();
                 Check(!(bool)Field(target,"ownsBudget"),"budget ownership leaked");
             }
-            Frame(target,1.0/fps,0);
+            Frame(target,1.0/fps);
             UnityEngine.Time.timeScale=0;
-            Frame(target,1.0/fps,0);
+            Frame(target,1.0/fps);
             Check(!(bool)Field(target,"ownsBudget"),"pause retained budget ownership");
-            Check((double)Field(target,"debt")==0,"pause retained time debt");
+            Check((double)Field(target,"stepCredit")==0,"pause retained step credit");
             UnityEngine.Time.timeScale=1;
-            Frame(target,1.0/fps,0);
+            Frame(target,1.0/fps);
             FlightGlobals.ActiveVessel.packed=true;
-            Frame(target,1.0/fps,0);
+            Frame(target,1.0/fps);
             Check(!(bool)Field(target,"ownsBudget"),"packed vessel retained budget ownership");
             FlightGlobals.ActiveVessel.packed=false;
-            Frame(target,1.0/fps,0);
-            Frame(target,1.0/fps,0);
+            Frame(target,1.0/fps);
+            Frame(target,1.0/fps);
             GameEvents.onTimeWarpRateChanged.Fire();
             UnityEngine.Time.maximumDeltaTime=.04f;
-            Frame(target,1.0/fps,0);
+            Frame(target,1.0/fps);
             Check(!(bool)Field(target,"externalOverride"),"same-rate warp event caused suspension");
-            Check((double)Field(target,"debt")==0,"same-rate warp event retained debt");
-            Frame(target,1.0/fps,0);
+            Check((double)Field(target,"stepCredit")==1,"same-rate warp event did not reset step credit");
+            Frame(target,1.0/fps);
             UnityEngine.Time.maximumDeltaTime=.31f;
-            Frame(target,1.0/fps,1);
+            Frame(target,1.0/fps);
             Check((bool)Field(target,"externalOverride"),"external override ignored");
             target.OnDestroy();
             Check(UnityEngine.Time.maximumDeltaTime==.31f,"foreign budget overwritten");
@@ -191,12 +190,12 @@ static class PhysicsCatchupTests
         UnityEngine.Application.targetFrameRate=5;
         var bounded=new RealtimePhysicsCatchup();
         bounded.Awake();
-        Frame(bounded,.2,0); Frame(bounded,.2,10);
+        Frame(bounded,.2); Frame(bounded,.2);
         UnityEngine.Time.timeScale=4;
         Planetarium.TimeScale=4;
         GameEvents.onTimeWarpRateChanged.Fire();
-        Frame(bounded,.2,0);
-        Frame(bounded,8,40);
+        Frame(bounded,.2);
+        Frame(bounded,8);
         Check(UnityEngine.Time.maximumDeltaTime<.83f,"slow precision batch enlarged the next time budget");
         Check(UnityEngine.Time.fixedDeltaTime==.02f,"bounded catch-up changed precision step");
         bounded.OnDestroy();
