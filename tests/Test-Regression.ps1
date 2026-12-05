@@ -20,6 +20,7 @@ function Test-Case([string]$Name,[string[]]$Sources,[string[]]$References = @(),
     }
 }
 Test-Case 'OptionStoreTests' @("$projectRoot\core\Options\OptionStore.cs","$PSScriptRoot\OptionStoreTests.cs")
+Test-Case 'DdsPrefetchTests' @("$PSScriptRoot\DdsPrefetchTests.cs","$PSScriptRoot\OptionTestSettings.cs","$projectRoot\stock\DdsUploadFix\DdsUploadFix.cs","$projectRoot\stock\DdsUploadFix\Prefetch.cs") $compilerReferences
 $cloudSources = @(Get-ChildItem "$projectRoot\mod\EnvironmentalVisualEnhancements\CloudLoopFix" -Filter '*.cs' | ForEach-Object {
         $_.FullName
     })
@@ -31,4 +32,4 @@ $pqsSources = @(Get-ChildItem "$projectRoot\stock\PqsNoiseFix" -Filter '*.cs' | 
 Test-Case 'PqsKernelTests' ($pqsSources+@("$PSScriptRoot\OptionTestSettings.cs","$PSScriptRoot\PqsKernelTests.cs")) $compilerReferences @($GamePath)
 Test-Case 'PqsNoiseCloneTests' @("$PSScriptRoot\PqsNoiseCloneTests.cs") $compilerReferences @($GamePath)
 Test-Case 'SwitchCombinationTests' @("$PSScriptRoot\SwitchCombinationTests.cs","$PSScriptRoot\OptionTestSettings.cs","$projectRoot\stock\DdsUploadFix\DdsUploadFix.cs","$projectRoot\stock\DdsUploadFix\Prefetch.cs","$projectRoot\mod\EnvironmentalVisualEnhancements\CloudLoopFix\EveTexturePipeline.cs","$projectRoot\mod\EnvironmentalVisualEnhancements\CloudLoopFix\EarlyFileBank.cs") $compilerReferences @($GamePath)
-Write-Output 'Regression checks passed: options, KSP/EVE patches, noise parity and DDS combinations.'
+Write-Output 'Regression checks passed: options, KSP/EVE patches, noise parity, DDS combinations and prefetch byte parity.'

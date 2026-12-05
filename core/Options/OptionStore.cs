@@ -66,6 +66,7 @@ namespace KerbalOverEngineering.Options
             F("Stock", "DeltaVResetIndex", "Harmony"),
             F("Stock", "RealtimePhysicsCatchup", "Harmony"),
             F("Stock", "PhysicsWarpPrecision", "Harmony", "Stock.RealtimePhysicsCatchup"),
+            F("Stock", "ParallelThermalOcclusion", "ParallelThermalOcclusion", defaultEnabled: false),
             F("Stock", "EvaTriggerListReuse", "Harmony"),
             F("Stock", "PropellantGaugeLookup", "Harmony"),
             F("FAR", "RendererInitDispatch", "FAR"),
