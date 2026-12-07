@@ -1,6 +1,0 @@
-{
-  "shader": "Scatterer/DepthBufferScattering",
-  "recipeSha256": "dbf71fa8dec28c3e4796f3a159c6afcad8533b8781365724d238bfff8c4a5103",
-  "format": "KOEVIS02",
-  "validatedPrograms": 2
-}

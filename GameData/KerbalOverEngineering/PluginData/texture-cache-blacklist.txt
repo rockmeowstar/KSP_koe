@@ -1,0 +1,3 @@
+# Optional exact stock texture exclusions. One sha256:<64 hexadecimal digits> per line.
+# Digests are those in the render and worker texture catalogs (all packed mips).
+# Directory names do not disable caching.

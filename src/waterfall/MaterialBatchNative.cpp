@@ -1,0 +1,48 @@
+#include <windows.h>
+#include <cstdint>
+#include <cstring>
+
+namespace {
+constexpr std::uintptr_t SetFloatOffset = 0x7c5a70;
+constexpr unsigned char VerifiedPrologue[] = {
+    0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74,
+    0x24, 0x10, 0x57, 0x48, 0x83, 0xec, 0x40
+};
+
+struct Write {
+    void* material;
+    int property;
+    float value;
+};
+static_assert(sizeof(Write) == 16, "The Win64 material record must be 16 bytes");
+
+using SetFloat = void(*)(void*, int, float);
+SetFloat setFloat = nullptr;
+}
+
+extern "C" __declspec(dllexport) int BindWaterfallMaterialBatch() {
+    setFloat = nullptr;
+    const auto module = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(L"UnityPlayer.dll"));
+    if (module == 0) return 0;
+    const auto* address = reinterpret_cast<const unsigned char*>(module + SetFloatOffset);
+    if (std::memcmp(address, VerifiedPrologue, sizeof(VerifiedPrologue)) != 0) return 0;
+    setFloat = reinterpret_cast<SetFloat>(module + SetFloatOffset);
+    return 1;
+}
+
+extern "C" __declspec(dllexport) int WriteWaterfallMaterialBatch(const Write* writes, int count) {
+    if (setFloat == nullptr || writes == nullptr || count <= 0) return 0;
+    if (count == 1) {
+        if (writes->material == nullptr) return 0;
+        setFloat(writes->material, writes->property, writes->value);
+        return 1;
+    }
+    for (int i = 0; i < count; ++i) {
+        if (writes[i].material == nullptr) return 0;
+    }
+    for (int i = 0; i < count; ++i) {
+        const auto& write = writes[i];
+        setFloat(write.material, write.property, write.value);
+    }
+    return count;
+}

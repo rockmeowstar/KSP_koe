@@ -1,8 +1,0 @@
-{
-    "binarySha256":  "2f3b93a5f48540f69ed13af89aae8f4b2ce351c823d436790682ae61db07e158",
-    "sources":  {
-                    "NativeCloudGuard.cpp":  "7ddb704d5cd447f28fad20c4df1bbad9f68ba306973b767a05c268e67fb803d5",
-                    "../../../core/ShaderPatch/VisualShaderFix.h":  "cc80e8f8bb4e80d588cba42f0344df3e58f6f028685053d2a1ca51168e1dbf31",
-                    "../../../core/ShaderPatch/ShaderPatch.h":  "6c318ce72c67833dda6cd99a19cba3e0442df6b2066425e4d1f0a29406a14576"
-                }
-}

@@ -1,0 +1,28 @@
+drag-cube	DragCubeFastFeature.dll.bin	DragCubeFastFeature		
+buoyancy-pose	BuoyancyPoseFeature.dll.bin	BuoyancyPoseFeature		
+origin-velocity	OriginVelocityFeature.dll.bin	OriginVelocityFeature		
+drag-axis-area	CubeAxisAreaFeature.dll.bin	CubeAxisAreaFeature		
+zero-force	ZeroForceFeature.dll.bin	ZeroForceFeature		
+thermal-corners	OcclusionProjectFeature.dll.bin	OcclusionProjectFeature	KoeOcclusionProject.dll.bin	
+engine-groups	DeltaVEngineGroupFeature.dll.bin	DeltaVEngineGroupFeature		
+partset-lifetime	PartSetReclamation.dll.bin	PartSetReclamation		partset-prune.tsv
+commnet-lifetime	CommNetEventLifetime.dll.bin	CommNetEventLifetime		commnet.tsv
+scene-lifetime	SceneCallbackLifetime.dll.bin	SceneCallbackLifetime		scene-lifetime.tsv
+pqs-pool	PqsDormantFeature.dll.bin	PqsDormantFeature		pqs-pool.tsv
+config-compaction	ConfigStorageCompactionFeature.dll.bin	ConfigStorageCompactionFeature		config-storage.tsv
+priority-fuel	PartSetPullFeature.fixed.dll.bin	PartSetPullFeature		
+resource-mass	ResourceMassFeature.dll.bin	ResourceMassFeature		
+fuel-index	SoeDeltaVResourceIndexFeature.dll.bin	DeltaVResourceIndexFeature		
+thermal-basis	SoeOcclusionPreparedAxisFeature.dll.bin	OcclusionPreparedAxisFeature		
+terrain-blend	AtlasBlendFeature.dll.bin	AtlasBlendFeature		
+module-slot	ModuleSlotFeature.dll.bin	ModuleSlotFeature		
+engine-pose	NativeEnginePoseFeature.dll.bin	NativeEnginePoseFeature		
+vertex-bindings	VertexBindingsFeature.dll.bin	VertexBindingsFeature		
+maps-cached	MapStorageCacheFeature.dll.bin	GreyMapFeature		packed-maps.tsv
+sync-gate	NativeSyncFeature.dll.bin	NativeSyncFeature			SOE_SYNC_INNER	0
+particle-effect	SoeOriginParticleFeature.dll.bin	OriginParticleFeature			SOE_PARTICLE_SHARED	1
+lift-projection	LiftProjectionFeature.dll.bin	LiftProjectionFeature				
+fuel-totals-array	FuelTotalsFeature.dll.bin	FuelTotalsFeature				
+crew-pause	StockOverEngineering.CrewPause.dll.bin	StockOverEngineering.CrewPause.CrewPauseFeature				
+static-font-atlas	FontAtlasMemory.dll.bin	FontAtlasMemory				
+prefab-fx-unused-velocity	PrefabFxDiscardedVelocityFeature.dll.bin	PrefabFxDiscardedVelocityFeature			SOE_PREFAB_FX_LIFETIME	0
