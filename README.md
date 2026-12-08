@@ -5,10 +5,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rockmeowstar/KSP_koe/releases/tag/0.17.3"><img src="https://img.shields.io/badge/release-0.17.3-8b5cf6?style=flat-square" alt="Release 0.17.3"></a>
-  <img src="https://img.shields.io/badge/KSP-1.12.5-64748b?style=flat-square" alt="KSP 1.12.5">
-  <img src="https://img.shields.io/badge/platform-Windows_x64-14b8a6?style=flat-square" alt="Windows x64">
-  <a href="#tests-and-completed-checks"><img src="https://img.shields.io/badge/release_checks-clean_install_%2B_upgrade-22c55e?style=flat-square" alt="Release checks passed for a clean install and an upgrade"></a>
+  <a href="https://github.com/rockmeowstar/KSP_koe/releases/tag/0.17.3"><img src="docs/badges/release.png" height="20" alt="Release 0.17.3"></a>
+  <img src="docs/badges/ksp.png" height="20" alt="KSP 1.12.5">
+  <img src="docs/badges/platform.png" height="20" alt="Windows x64">
+  <a href="#tests-and-completed-checks"><img src="docs/badges/release-checks.png" height="20" alt="Release checks passed for a clean install and an upgrade"></a>
 </p>
 
 <p align="center">
