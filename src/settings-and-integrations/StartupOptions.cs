@@ -36,8 +36,9 @@ namespace Soe.Menu
         internal const string EveParticleFieldCleanup = "eve-particle-field-cleanup";
         internal const string ScattererRendererValidity = "scatterer-renderer-validity";
         internal const string PqsTangentNormals = "pqs-tangent-normals";
+        internal const string MultiCorePhysics = "multi-core-physics";
         internal static readonly string[] Keys = {
-            "physics", "parts", "rendering", "loading", "terrain", "portraits", "save-load",
+            "physics", "parts", "rendering", "loading", "terrain", "portraits", "save-load", MultiCorePhysics,
             "community-loading", "community-textures",
             "far-aerodynamics", "far-geometry", "far-integration", "far-textures",
 #if KOE_RETOOLED
@@ -58,7 +59,7 @@ namespace Soe.Menu
         internal static readonly string DataDirectory = Path.Combine(
             Path.GetDirectoryName(Path.GetDirectoryName(typeof(StartupOptions).Assembly.Location)), "PluginData");
         private static string ConfigFile { get { return Path.Combine(DataDirectory, "options.cfg"); } }
-        private static readonly Dictionary<string, bool> Running = Read();
+        private static readonly Dictionary<string, bool> Running = ReadRunning();
 
         public static bool CommunityInstalled
         {
@@ -207,7 +208,11 @@ namespace Soe.Menu
                     default:
                         throw new InvalidDataException("Unknown SOE module: " + name);
                 }
-                if (!Enabled(category)) continue;
+                bool moduleEnabled;
+                if (!Enabled(category) ||
+                    (Running.TryGetValue("module." + name, out moduleEnabled) && !moduleEnabled) ||
+                    (name == "thermal-basis" && !Running["module.thermal-corners"]))
+                    continue;
                 if (name == "drag-cube" && Enabled("far-integration") && FarIntegrationSupported)
                 {
                     var fields = row.Split('\t');
@@ -224,10 +229,17 @@ namespace Soe.Menu
             UnityEngine.Object.Destroy(addon);
         }
 
-        internal static Dictionary<string, bool> Read()
+        private static Dictionary<string, bool> ReadRunning()
         {
+            OptimizationPreset preset;
+            return Read(out preset);
+        }
+
+        internal static Dictionary<string, bool> Read(out OptimizationPreset preset)
+        {
+            preset = OptimizationPreset.Custom;
             var values = Keys.ToDictionary(key => key,
-                key => key != FireflyEffects && key != DeferredSsrCleanup &&
+                key => key != MultiCorePhysics && key != FireflyEffects && key != DeferredSsrCleanup &&
 #if KOE_RETOOLED
                     key != "flight-shock-tangent" &&
 #endif
@@ -240,6 +252,8 @@ namespace Soe.Menu
                     key != ScattererRendererValidity && key != PqsTangentNormals &&
                     !key.StartsWith("Firefly.", StringComparison.Ordinal),
                 StringComparer.Ordinal);
+            foreach (ModuleOption module in OptimizationSettings.Modules)
+                values.Add(module.Key, true);
 #if SOE_CLOUD_RELEASE
             foreach (string key in new[] { DeferredSsrCleanup, EveMappedDds, EveRenderTextureBacking,
                 EveTargetLifetime, EveAlphaNames, EveCurveBake, ScattererMotionMatrices })
@@ -258,8 +272,11 @@ namespace Soe.Menu
                     var separator = line.IndexOf('=');
                     if (separator <= 0) continue;
                     var key = line.Substring(0, separator).Trim();
+                    var text = line.Substring(separator + 1).Trim();
                     bool value;
-                    if (values.ContainsKey(key) && bool.TryParse(line.Substring(separator + 1).Trim(), out value))
+                    if (key == "preset")
+                        OptimizationSettings.ParsePreset(text, out preset);
+                    else if (values.ContainsKey(key) && bool.TryParse(text, out value))
                         values[key] = value;
                 }
             }
@@ -268,12 +285,24 @@ namespace Soe.Menu
             return values;
         }
 
-        internal static void Save(Dictionary<string, bool> values)
+        internal static void Save(Dictionary<string, bool> values, OptimizationPreset preset)
         {
             var temporary = ConfigFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                File.WriteAllLines(temporary, Keys.Select(key => key + " = " + (values[key] ? "true" : "false")));
+                var lines = new List<string> { "preset = " + preset };
+                lines.AddRange(values.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+                    .Select(entry => entry.Key + " = " + (entry.Value ? "true" : "false")));
+                if (File.Exists(ConfigFile))
+                {
+                    foreach (string line in File.ReadLines(ConfigFile))
+                    {
+                        int separator = line.IndexOf('=');
+                        string key = separator > 0 ? line.Substring(0, separator).Trim() : "";
+                        if (key != "preset" && !values.ContainsKey(key)) lines.Add(line);
+                    }
+                }
+                File.WriteAllLines(temporary, lines);
                 if (File.Exists(ConfigFile)) File.Replace(temporary, ConfigFile, null);
                 else File.Move(temporary, ConfigFile);
             }

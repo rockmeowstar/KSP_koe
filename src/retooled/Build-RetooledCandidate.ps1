@@ -324,7 +324,7 @@ if ($Menu) {
     $menuReferences += Get-ChildItem -LiteralPath $Managed -File -Filter 'UnityEngine.*Module.dll' |
         Where-Object Name -ne 'UnityEngine.CoreModule.dll' | ForEach-Object { '/reference:' + $_.FullName }
     $integration = Join-Path $repository 'src/settings-and-integrations'
-    $menuSources = @('OptionsWindow.cs', 'StartupOptions.cs').ForEach({ Join-Path $integration $_ })
+    $menuSources = @('OptionsWindow.cs', 'StartupOptions.cs', 'OptimizationSettings.cs', 'MultiCorePhysics.cs').ForEach({ Join-Path $integration $_ })
     $menuSources += Join-Path $PSScriptRoot 'RetooledRuntime.cs'
     $menuSources += Join-Path $PSScriptRoot 'RetooledOptions.cs'
     & $compiler /nologo /noconfig /nostdlib /target:library /optimize+ /nowarn:0618 '/define:KOE_RETOOLED,SOE_CLOUD_RELEASE' `

@@ -6,7 +6,7 @@ older KOE installation, then place it in the same location in the new folder.
 Install HarmonyKSP and ModuleManager as required by the main release.
 Copy the archive's `GameData` folder into the game directory and launch KSP normally.
 
-The router selects the unchanged main-release plugin binaries for KSP 1.12.5.
+The router selects the stock plugin binaries for KSP 1.12.5.
 For KSP1Retooled 1.13 with the Unity 6000.7 runtime, it selects the separate
 Retooled binaries. Its two payloads are under `PluginData/Runtimes`.
 The first start prepares the selected payload in
