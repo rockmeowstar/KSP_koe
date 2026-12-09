@@ -48,7 +48,11 @@ The release targets Windows x64 and was checked with KSP **1.12.5.3190** and KSP
 | **EVE, Volumetrics, Scatterer and Deferred** | Improves selected texture, cloud and shader paths. Includes wet-tree and horizon-seam fixes and cleanup for selected render resources |
 | **Other integrations** | FreeIVA renderer and hatch refresh work, CameraTools toolbar lifetime, and PlanetShine reflected lighting |
 
-The menu groups features by the base game or the mod they affect. Browse [the settings categories](src/settings-and-integrations/OptionsWindow.cs) and [component sources](src/README.md).
+## Configuring KOE
+
+Open the KOE toolbar button to see each optimization and a short description. Choose **Low**, **Medium**, **High**, or **Ultra** to apply a preset. Choose **Custom** and open **Fine-tune** under a category to change the available individual optimizations. Save the changes and restart KSP.
+
+**Experimental multi-core physics** starts off and is controlled separately from the presets. On the supported Windows KSP 1.12.5 build, it shares heat shielding calculations across CPU cores on vessels with at least 160 parts. It requires **Flight calculations**. It may cause uneven frame rates, freezes, or crashes. If the game becomes unstable, turn the setting off and restart KSP.
 
 ## Measured performance
 
