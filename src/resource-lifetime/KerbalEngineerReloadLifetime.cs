@@ -46,6 +46,9 @@ namespace KerbalOverEngineering
                 Destroy(this);
                 return;
             }
+#if KOE_RETOOLED
+            InstallBodyGravityGuard(assembly);
+#endif
             const BindingFlags visibility = BindingFlags.Public | BindingFlags.NonPublic;
             var displaySize = assembly.GetType("KerbalEngineer.GuiDisplaySize", false);
             var library = assembly.GetType("KerbalEngineer.Flight.Sections.SectionLibrary", false);
@@ -95,6 +98,41 @@ namespace KerbalOverEngineering
         {
             if (subscribed) SceneManager.sceneUnloaded -= SceneUnloaded;
         }
+
+#if KOE_RETOOLED
+        private static void InstallBodyGravityGuard(Assembly assembly)
+        {
+            if (assembly.ManifestModule.ModuleVersionId != new Guid("bed0c919-4fe1-42c8-85e4-16ef04adae9a"))
+                return;
+            var readout = assembly.GetType("KerbalEngineer.Flight.Readouts.Body.BodyGravity", false);
+            const BindingFlags declaredInstance = BindingFlags.Instance | BindingFlags.DeclaredOnly |
+                BindingFlags.Public | BindingFlags.NonPublic;
+            var draw = readout == null ? null : readout.GetMethods(declaredInstance).SingleOrDefault(method =>
+                method.Name == "Draw" && method.ReturnType == typeof(void) && method.GetParameters().Length == 1 &&
+                method.GetParameters()[0].ParameterType.FullName == "KerbalEngineer.Unity.Flight.ISectionModule");
+            if (draw == null)
+                return;
+            var harmony = new Harmony("koe.kerbalengineer.body-gravity");
+            try
+            {
+                harmony.Patch(draw, prefix: new HarmonyMethod(typeof(KerbalEngineerReloadLifetime),
+                    "HasGravityContext"));
+                Debug.Log("[KOE KerbalEngineer] Body gravity readout waits for the active vessel and body.");
+            }
+            catch (Exception error)
+            {
+                harmony.UnpatchAll(harmony.Id);
+                Debug.LogWarning("[KOE KerbalEngineer] Body gravity hook unavailable: " + error.Message);
+            }
+        }
+
+        private static bool HasGravityContext()
+        {
+            // During a reload KER can draw before FlightGlobals has published the replacement vessel.
+            var vessel = FlightGlobals.ActiveVessel;
+            return vessel != null && vessel.mainBody != null && FlightGlobals.currentMainBody != null;
+        }
+#endif
 
         private static void BeforeStart(out LoadState __state)
         {

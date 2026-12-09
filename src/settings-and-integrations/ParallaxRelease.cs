@@ -31,8 +31,15 @@ public sealed class SoeParallaxRelease : MonoBehaviour
             throw new MissingMethodException("Parallax ScaledOnDemandComponent.UpdateVisibility");
     }
 
+#if KOE_RETOOLED
+    public static void Start(string directory, bool renderOnlyBundles)
+#else
     public static void Start(string directory)
+#endif
     {
+#if KOE_RETOOLED
+        var preflight = System.Diagnostics.Stopwatch.StartNew();
+#endif
         var gameData = Path.GetFullPath(Path.Combine(KSPUtil.ApplicationRootPath, "GameData"));
         var warnings = new List<string>();
         var profile = directory;
@@ -66,7 +73,15 @@ public sealed class SoeParallaxRelease : MonoBehaviour
         else
             Debug.LogWarning("[SOE Parallax] Distant mip indexes incomplete; using original distant textures");
         bundleFiles = new Dictionary<string, Task<string>>(StringComparer.OrdinalIgnoreCase);
+#if KOE_RETOOLED
+        int verified = input.Count(source => source != null);
+        Debug.Log("[KOE Parallax] Bundle preflight verified " + verified + "/" + input.Length +
+            " in " + preflight.ElapsedMilliseconds + " ms | route=" +
+            (renderOnlyBundles && verified != 0 ? "render-only cache requested" : "original archives"));
+        if (renderOnlyBundles && verified != 0)
+#else
         if (input.Any(source => source != null))
+#endif
             InstallBundleRoute(directory, input);
 
         var harmony = new Harmony(Owner + ".toolbar");
@@ -86,16 +101,37 @@ public sealed class SoeParallaxRelease : MonoBehaviour
         var host = new GameObject("SOE Parallax");
         DontDestroyOnLoad(host);
         var release = host.AddComponent<SoeParallaxRelease>();
-        release.jool = Task.Run(() => PrepareJool(directory, data));
+        bool prepareJool = File.Exists(Path.Combine(directory, "jool.tsv"));
         var galaxyManifest = Path.Combine(directory, "stock-galaxy.tsv");
-        if (File.Exists(galaxyManifest))
+        bool prepareGalaxy = File.Exists(galaxyManifest);
+#if KOE_RETOOLED
+        prepareJool &= ParallaxSettings.Get("SOE_PARALLAX_JOOL_PREPARE") == "1";
+        prepareGalaxy &= ParallaxSettings.Get("SOE_PARALLAX_STOCK_SKYBOX") == "1";
+        bool stockReplacement = ParallaxSettings.Get("SOE_PARALLAX_STOCK_REPLACEMENT") == "1";
+        Debug.Log("[KOE Parallax] Retooled profile | distantMips=" +
+            (ParallaxSettings.Get("SOE_PARALLAX_DISTANT_MIPS") != null) +
+            " scatterResidency=" + ParallaxSettings.Get("SOE_PARALLAX_SCATTER_RESIDENCY") +
+            " shaderPrewarm=" + ParallaxSettings.Get("SOE_PARALLAX_SCATTER_SHADER_PREWARM") +
+            " biomePrewarm=" + ParallaxSettings.Get("SOE_PARALLAX_SCATTER_BIOME_PREWARM") +
+            " sharedMeshes=" + ParallaxSettings.Get("SOE_PARALLAX_SHARED_SCATTER_MESHES") +
+            " uvPool=" + ParallaxSettings.Get("SOE_PARALLAX_UV_POOL_LIMIT") +
+            " skybox=" + prepareGalaxy + " jool=" + prepareJool + " stockReplacement=" + stockReplacement);
+#endif
+        if (prepareJool)
+            release.jool = Task.Run(() => PrepareJool(directory, data));
+        if (prepareGalaxy)
             release.stockGalaxy = Task.Run(() => StockGalaxyCubemap.PrepareStockPack(data, directory, galaxyManifest));
         host.AddComponent<SoeSharedScatterMeshesBootstrap>();
         host.AddComponent<SoeStockGasGiantMaterialSlots>();
         release.StartCoroutine(release.WaitForMainMenu());
 #if KOE_SHARED_STOCK
-        try { ParallaxStockTextureIntegration.Register(); }
-        catch (Exception error) { Debug.LogError("[KOE Parallax Stock Adapter] " + error); }
+#if KOE_RETOOLED
+        if (stockReplacement)
+#endif
+        {
+            try { ParallaxStockTextureIntegration.Register(); }
+            catch (Exception error) { Debug.LogError("[KOE Parallax Stock Adapter] " + error); }
+        }
 #endif
         Debug.Log("[SOE Parallax] Texture and scatter memory enabled");
     }
@@ -111,7 +147,12 @@ public sealed class SoeParallaxRelease : MonoBehaviour
                 var path = Path.GetFullPath(Path.Combine(gameData, paths[i]));
                 if (!path.StartsWith(gameData + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Bundle is outside GameData");
-                var source = new ParallaxBundleSource(path, Path.Combine(directory, "bundle-" + i + ".bin"));
+#if KOE_RETOOLED
+                const string recipeExtension = ".koedata";
+#else
+                const string recipeExtension = ".bin";
+#endif
+                var source = new ParallaxBundleSource(path, Path.Combine(directory, "bundle-" + i + recipeExtension));
                 source.Verify();
                 input[i] = source;
             }
@@ -136,6 +177,15 @@ public sealed class SoeParallaxRelease : MonoBehaviour
         }
     }
 
+    internal static string CacheDirectory(string directory)
+    {
+#if KOE_RETOOLED
+        return Path.Combine(KSPUtil.ApplicationRootPath, "PluginData", "KerbalOverEngineering", "Retooled-Parallax");
+#else
+        return Path.Combine(directory, "Cache");
+#endif
+    }
+
     static void InstallBundleRoute(string directory, ParallaxBundleSource[] input)
     {
         var harmony = new Harmony(Owner);
@@ -148,12 +198,15 @@ public sealed class SoeParallaxRelease : MonoBehaviour
             var existing = Harmony.GetPatchInfo(iterate);
             if (existing != null && existing.Transpilers.Count != 0)
                 throw new InvalidOperationException("Another mod changes the texture-loader route");
-            var cache = Path.Combine(directory, "Cache");
+            var cache = CacheDirectory(directory);
             Directory.CreateDirectory(cache);
+            harmony.Patch(iterate, transpiler: new HarmonyMethod(typeof(SoeParallaxRelease), "RouteBundle"));
             foreach (var source in input)
                 if (source != null && !bundleFiles.ContainsKey(source.Path))
                     bundleFiles.Add(source.Path, Task.Run(() => source.PrepareFile(cache)));
-            harmony.Patch(iterate, transpiler: new HarmonyMethod(typeof(SoeParallaxRelease), "RouteBundle"));
+#if KOE_RETOOLED
+            Debug.Log("[KOE Parallax] Render-only cache route active for " + bundleFiles.Count + " archives");
+#endif
         }
         catch (Exception error)
         {
@@ -183,11 +236,14 @@ public sealed class SoeParallaxRelease : MonoBehaviour
 
     IEnumerator WaitForMainMenu()
     {
-        while (HighLogic.LoadedScene < GameScenes.MAINMENU || !jool.IsCompleted)
+        while (HighLogic.LoadedScene < GameScenes.MAINMENU || jool != null && !jool.IsCompleted)
             yield return null;
-        if (jool.IsFaulted) Debug.LogException(jool.Exception);
-        else ParallaxSettings.JoolRgba = jool.Result;
-        jool = null;
+        if (jool != null)
+        {
+            if (jool.IsFaulted) Debug.LogException(jool.Exception);
+            else ParallaxSettings.JoolRgba = jool.Result;
+            jool = null;
+        }
         if (stockGalaxy != null)
         {
             while (!stockGalaxy.IsCompleted)
@@ -273,10 +329,10 @@ public sealed class SoeParallaxRelease : MonoBehaviour
     static string PrepareJool(string directory, string stockData)
     {
         string[] row = File.ReadAllText(Path.Combine(directory, "jool.tsv")).Split('\t');
-        string cache = Path.Combine(directory, "Cache");
+        string cache = CacheDirectory(directory);
         Directory.CreateDirectory(cache);
         var output = Path.Combine(cache, "jool-" + row[4] + ".rgba");
-        var temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var temporary = Path.Combine(cache, "jool-" + Guid.NewGuid().ToString("N") + ".tmp");
         long offset = long.Parse(row[1], CultureInfo.InvariantCulture);
         int length = int.Parse(row[2], CultureInfo.InvariantCulture);
         if (length <= 0 || length % 3 != 0 || offset < 0 || Path.GetFileName(row[0]) != row[0])

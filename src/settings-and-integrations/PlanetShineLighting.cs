@@ -23,6 +23,13 @@ namespace Soe.Menu
 
         private void Awake()
         {
+#if KOE_RETOOLED
+            if (!Koe.Retooled.RetooledRuntime.IsReviewedManagedAssembly(typeof(Versioning).Assembly))
+            {
+                Destroy(this);
+                return;
+            }
+#endif
             if (StartupOptions.Enabled(StartupOptions.PlanetShineLighting))
             {
                 FieldInfo field;

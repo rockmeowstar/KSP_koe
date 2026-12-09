@@ -35,7 +35,11 @@ namespace StockOverEngineering
 
         static void Install()
         {
+#if KOE_RETOOLED
+            if (!Koe.Retooled.RetooledRuntime.IsReviewedAssembly(typeof(UIMasterController).Assembly))
+#else
             if (typeof(UIMasterController).Module.ModuleVersionId != new Guid("4b449f28-41f8-4227-adfa-ad3149c8fdba"))
+#endif
                 throw new NotSupportedException("UI scene cleanup has not been reviewed for this game assembly");
             var target = AccessTools.DeclaredMethod(typeof(UIMasterController), "OnSceneChange");
             if (target == null || Harmony.GetPatchInfo(target) != null)

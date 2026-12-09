@@ -213,7 +213,12 @@ internal sealed class StockFallbackAtlasResidency
                 var font = TMP_FontUtilities.SearchForGlyph(entry.Key, character, out glyph);
                 var atlas = font == null ? null : font.atlas;
                 if (font != entry.Key || glyph == null || atlas == null ||
-                    atlas.GetInstanceID() != expected.Id || font.material.mainTexture != atlas)
+#if KOE_RETOOLED
+                    atlas.GetEntityId() != expected.Id ||
+#else
+                    atlas.GetInstanceID() != expected.Id ||
+#endif
+                    font.material.mainTexture != atlas)
                     throw new InvalidOperationException("Fallback glyph did not restore its original atlas");
                 return font.name + " U+" + character.ToString("X4") + " " + (char)character + " " +
                        timer.Elapsed.TotalMilliseconds.ToString("F1") + "ms";
@@ -224,12 +229,21 @@ internal sealed class StockFallbackAtlasResidency
 
     sealed class FontAtlas
     {
-        internal readonly int Id, Width, Height;
+#if KOE_RETOOLED
+        internal readonly EntityId Id;
+#else
+        internal readonly int Id;
+#endif
+        internal readonly int Width, Height;
         internal readonly string Name;
 
         internal FontAtlas(Texture2D atlas)
         {
+#if KOE_RETOOLED
+            Id = atlas.GetEntityId();
+#else
             Id = atlas.GetInstanceID();
+#endif
             Width = atlas.width;
             Height = atlas.height;
             Name = atlas.name;

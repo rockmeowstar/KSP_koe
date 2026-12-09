@@ -21,12 +21,16 @@ namespace StockOverEngineering
             var harmony = new Harmony(Owner);
             try
             {
+#if KOE_RETOOLED
+                if (!Koe.Retooled.RetooledRuntime.IsReviewedAssembly(typeof(ModuleInventoryPart).Assembly))
+#else
                 if (typeof(ModuleInventoryPart).Module.ModuleVersionId !=
                     new Guid("4b449f28-41f8-4227-adfa-ad3149c8fdba"))
+#endif
                     throw new NotSupportedException("Managed flight lifecycle has not been reviewed for this assembly");
                 var inventory = AccessTools.DeclaredMethod(typeof(ModuleInventoryPart), "OnStart",
                     new[] { typeof(PartModule.StartState) });
-                var integrator = AccessTools.DeclaredMethod(typeof(FlightIntegrator), "OnDestroy");
+                var integrator = AccessTools.DeclaredMethod(typeof(FlightIntegrator), "OnDestroy", Type.EmptyTypes);
                 foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
                 {
                     var name = assembly.GetName().Name;

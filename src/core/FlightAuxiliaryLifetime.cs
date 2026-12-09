@@ -1,10 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+#if !KOE_RETOOLED
 using System.Reflection.Emit;
+#endif
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+#if KOE_RETOOLED
+using KSP.Retooled.Rendering.OrbitLines;
+#else
 using KSP.UI.TooltipTypes;
+#endif
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -17,10 +23,15 @@ namespace StockOverEngineering
         const string AlarmCallbacks = "StockOverEngineering.FlightCallbackLifetime";
         static readonly ConditionalWeakTable<MapView, Material> OrbitMaterials =
             new ConditionalWeakTable<MapView, Material>();
+#if KOE_RETOOLED
+        static FieldInfo batchMaterials;
+        static int orbitReleased, alarmReleased;
+#else
         static readonly ConditionalWeakTable<CrewHatchController, Tooltip_Text> HatchTooltips =
             new ConditionalWeakTable<CrewHatchController, Tooltip_Text>();
-        static FieldInfo audioSource;
         static int orbitReleased, tooltipReleased, alarmReleased;
+#endif
+        static FieldInfo audioSource;
 
         internal static void Install()
         {
@@ -29,8 +40,14 @@ namespace StockOverEngineering
             {
                 var mapAwake = Target(typeof(MapView), "Awake", MapCallbacks);
                 var mapDestroy = Target(typeof(MapView), "OnDestroy", MapCallbacks);
+#if KOE_RETOOLED
+                batchMaterials = AccessTools.DeclaredField(typeof(OrbitLineBatch), "materials");
+                if (batchMaterials == null || batchMaterials.FieldType != typeof(Material[]))
+                    throw new InvalidOperationException("Retooled orbit batch materials are unavailable");
+#else
                 var tooltip = Target(typeof(CrewHatchController), "get_CrewHatchTooltip");
                 var hatchDestroy = Target(typeof(CrewHatchController), "OnDestroy");
+#endif
                 var alarmDestroy = Target(typeof(AlarmClockScenario), "OnDestroy", AlarmCallbacks);
                 audioSource = AccessTools.DeclaredField(typeof(AlarmClockScenarioAudio), "audioSource");
                 if (audioSource == null || audioSource.FieldType != typeof(AudioSource))
@@ -39,8 +56,10 @@ namespace StockOverEngineering
                 harmony.Patch(mapAwake, prefix: new HarmonyMethod(patch, "BeforeMapAwake"),
                     postfix: new HarmonyMethod(patch, "AfterMapAwake"));
                 harmony.Patch(mapDestroy, finalizer: new HarmonyMethod(patch, "MapDestroyed"));
+#if !KOE_RETOOLED
                 harmony.Patch(tooltip, transpiler: new HarmonyMethod(patch, "TrackTooltip"));
                 harmony.Patch(hatchDestroy, finalizer: new HarmonyMethod(patch, "HatchDestroyed"));
+#endif
                 harmony.Patch(alarmDestroy, finalizer: new HarmonyMethod(patch, "AlarmDestroyed"));
                 Application.quitting += Report;
                 Debug.Log("[StockOverEngineering] flight-auxiliary-lifetime Installed");
@@ -54,7 +73,7 @@ namespace StockOverEngineering
 
         static MethodInfo Target(Type type, string name, string compatibleOwner = null)
         {
-            var target = AccessTools.DeclaredMethod(type, name);
+            var target = AccessTools.DeclaredMethod(type, name, Type.EmptyTypes);
             if (target == null) throw new NotSupportedException(type.Name + "." + name + " unavailable");
             var patches = Harmony.GetPatchInfo(target);
             if (patches != null)
@@ -72,7 +91,12 @@ namespace StockOverEngineering
         {
             var owned = __instance.orbitLinesMaterial;
             if (owned != null && owned != __state && owned != MapView.OrbitLinesMaterialStatic)
+            {
+#if KOE_RETOOLED
+                OrbitMaterials.Remove(__instance);
+#endif
                 OrbitMaterials.Add(__instance, owned);
+            }
         }
 
         static Exception MapDestroyed(MapView __instance, Exception __exception)
@@ -84,13 +108,25 @@ namespace StockOverEngineering
                 if (owned != MapView.OrbitLinesMaterialStatic &&
                     (MapView.fetch == null || MapView.fetch.orbitLinesMaterial != owned))
                 {
-                    FlightResourceLifetime.RetireMaterial(owned);
+                    FlightResourceLifetime.RetireOrbitMaterial(owned);
                     orbitReleased++;
                 }
             }
             return __exception;
         }
 
+#if KOE_RETOOLED
+        internal static void PreserveLiveOrbitMaterials(HashSet<Material> unused)
+        {
+            // The Retooled batch uses command buffers as well as renderers.
+            foreach (var batch in Resources.FindObjectsOfTypeAll<OrbitLineBatch>())
+            {
+                if (batch == null) continue;
+                var materials = (Material[])batchMaterials.GetValue(batch);
+                if (materials != null) unused.ExceptWith(materials);
+            }
+        }
+#else
         static IEnumerable<CodeInstruction> TrackTooltip(IEnumerable<CodeInstruction> source)
         {
             var field = AccessTools.DeclaredField(typeof(CrewHatchController), "crewHatchTooltip");
@@ -132,6 +168,7 @@ namespace StockOverEngineering
             }
             return __exception;
         }
+#endif
 
         static Exception AlarmDestroyed(AlarmClockScenario __instance, AlarmClockScenarioAudio ___audioController,
             Exception __exception)
@@ -150,7 +187,12 @@ namespace StockOverEngineering
         static void Report()
         {
             Debug.Log("[StockOverEngineering] flight-auxiliary-lifetime orbit=" + orbitReleased +
-                " tooltip=" + tooltipReleased + " alarms=" + alarmReleased);
+#if KOE_RETOOLED
+                " tooltip=stock" +
+#else
+                " tooltip=" + tooltipReleased +
+#endif
+                " alarms=" + alarmReleased);
         }
     }
 }

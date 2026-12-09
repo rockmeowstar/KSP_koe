@@ -9,6 +9,11 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
+#if KOE_RETOOLED
+using TextureIdentity = UnityEngine.EntityId;
+#else
+using TextureIdentity = System.Int32;
+#endif
 
 namespace Soe.Menu
 {
@@ -33,7 +38,8 @@ namespace Soe.Menu
         private static readonly Dictionary<object, Resident> Residents = new Dictionary<object, Resident>();
         private static readonly Dictionary<string, Resident> Names = new Dictionary<string, Resident>(StringComparer.Ordinal);
         private static readonly Queue<object> PendingVolumes = new Queue<object>();
-        private static readonly Dictionary<string, int> ScannedVolumes = new Dictionary<string, int>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, TextureIdentity> ScannedVolumes =
+            new Dictionary<string, TextureIdentity>(StringComparer.Ordinal);
         private static FieldInfo database, entryTexture, leaseCount, wrapperName, wrapperTexture, cloudSettings;
         private static FieldInfo normalMap, scaledMap;
         private static FieldInfo cloudVolume;
@@ -59,12 +65,20 @@ namespace Soe.Menu
                 Entry = entry;
                 Texture = texture;
                 Backing = backing;
-                Limit = QualitySettings.masterTextureLimit;
+                Limit = TextureMipmapLimit;
             }
         }
 
         private void Awake()
         {
+#if KOE_RETOOLED
+            if (!StartupOptions.Enabled(StartupOptions.EveRenderTextureBacking) ||
+                !StartupOptions.AssemblyInstalled("EVEManager"))
+            {
+                StartupOptions.Disarm(this);
+                return;
+            }
+#else
             if (!StartupOptions.Enabled(StartupOptions.EveRenderTextureBacking))
             {
                 if (Environment.OSVersion.Platform != PlatformID.Win32NT ||
@@ -75,6 +89,7 @@ namespace Soe.Menu
                 StartupOptions.Disarm(this);
                 return;
             }
+#endif
             try
             {
                 if (Environment.OSVersion.Platform != PlatformID.Win32NT ||
@@ -83,6 +98,9 @@ namespace Soe.Menu
                 BindAndPatch(new Harmony(PatchId));
                 DontDestroyOnLoad(this);
                 installed = true;
+#if KOE_RETOOLED
+                Debug.Log("[SOE EVE Backing] Compressed texture backing installed.");
+#endif
             }
             catch (Exception error)
             {
@@ -200,8 +218,12 @@ namespace Soe.Menu
             if (name == null || !VolumeMaps.Contains(name)) return;
             var texture = wrapperTexture.GetValue(__0) as Texture2D;
             if (texture == null) return;
-            int id = texture.GetInstanceID();
-            int previous;
+#if KOE_RETOOLED
+            TextureIdentity id = texture.GetEntityId();
+#else
+            TextureIdentity id = texture.GetInstanceID();
+#endif
+            TextureIdentity previous;
             if (ScannedVolumes.TryGetValue(name, out previous) && previous == id) return;
             ScannedVolumes[name] = id;
             PendingVolumes.Enqueue(__0);
@@ -310,7 +332,11 @@ namespace Soe.Menu
 
         private static IEnumerable<CodeInstruction> TrackQualityLimit(IEnumerable<CodeInstruction> source)
         {
-            var setter = typeof(QualitySettings).GetProperty("masterTextureLimit").GetSetMethod();
+#if KOE_RETOOLED
+            var setter = AccessTools.PropertySetter(typeof(QualitySettings), "globalTextureMipmapLimit");
+#else
+            var setter = AccessTools.PropertySetter(typeof(QualitySettings), "masterTextureLimit");
+#endif
             var code = source.Select(instruction => new CodeInstruction(instruction)).ToList();
             var calls = code.Where(instruction => instruction.Calls(setter)).ToList();
             if (calls.Count != 1) throw new NotSupportedException("KSP changed the texture quality call site.");
@@ -323,7 +349,18 @@ namespace Soe.Menu
         {
             foreach (var item in Residents.Values)
                 if (limit != item.Limit) Restore(item);
-            QualitySettings.masterTextureLimit = limit;
+            TextureMipmapLimit = limit;
+        }
+
+        private static int TextureMipmapLimit
+        {
+#if KOE_RETOOLED
+            get { return QualitySettings.globalTextureMipmapLimit; }
+            set { QualitySettings.globalTextureMipmapLimit = value; }
+#else
+            get { return QualitySettings.masterTextureLimit; }
+            set { QualitySettings.masterTextureLimit = value; }
+#endif
         }
 
         private static void Restore(Resident item)

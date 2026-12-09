@@ -1,0 +1,4 @@
+resource-mass	ResourceMassFeature.dll.koepayload	ResourceMassFeature	
+buoyancy-pose	BuoyancyPoseFeature.dll.koepayload	BuoyancyPoseFeature	
+vertex-bindings	VertexBindingsFeature.dll.koepayload	VertexBindingsFeature	
+flight-shock-tangent	KOE.Retooled.FlightPasses.dll.koepayload	Koe.Retooled.RetooledShockTangent	options.cfg

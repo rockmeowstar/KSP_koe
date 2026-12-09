@@ -8,12 +8,17 @@ using Parallax.Scaled_System;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 
-// The pack consists of the six reviewed stock BC7 mip chains in CubemapFace order.
+// The pack consists of the six reviewed stock mip chains in CubemapFace order.
 internal static class StockGalaxyCubemap
 {
     const int Width = 4096;
     const int MipCount = 13;
     const int CubeBytes = 134217888;
+#if KOE_RETOOLED && !KOE_RETOOLED_SKYBOX_BC7
+    const TextureFormat FaceFormat = TextureFormat.BC6H;
+#else
+    const TextureFormat FaceFormat = TextureFormat.BC7;
+#endif
     static readonly string ExperimentalPack = Environment.GetEnvironmentVariable("SOE_PARALLAX_STOCK_CUBEMAP");
     internal static string PreparedPack;
     static WeakReference ownedCube;
@@ -62,7 +67,7 @@ internal static class StockGalaxyCubemap
             {
                 Size = Width,
                 MipCount = MipCount,
-                Format = (ExtendedTextureFormat)TextureFormat.BC7,
+                Format = (ExtendedTextureFormat)FaceFormat,
                 Linear = !GraphicsFormatUtility.IsSRGBFormat(format),
                 Readable = false
             };
@@ -96,9 +101,13 @@ internal static class StockGalaxyCubemap
             string[] lines = File.ReadAllLines(manifest);
             if (lines.Length != FaceObjects.Length + 1)
                 throw new InvalidDataException("Unexpected stock galaxy index length");
+#if KOE_RETOOLED
+            string cache = SoeParallaxRelease.CacheDirectory(directory);
+#else
             string cache = Path.Combine(directory, "Cache");
+#endif
             Directory.CreateDirectory(cache);
-            var path = Path.Combine(cache, "stock-galaxy-4096.bc7");
+            var path = Path.Combine(cache, "stock-galaxy-4096." + FaceFormat.ToString().ToLowerInvariant());
             using (var sha = SHA256.Create())
                 if (File.Exists(path) && new FileInfo(path).Length == CubeBytes)
                     using (var existing = File.OpenRead(path))
@@ -180,7 +189,7 @@ internal static class StockGalaxyCubemap
             bool persistent = texture != null && (bool)Persistent.Invoke(null, new object[] { texture });
             if ((seen & bit) != 0 || !persistent || texture.name != FaceTextures[face] ||
                 texture.width != Width || texture.height != Width || texture.mipmapCount != MipCount ||
-                texture.format != TextureFormat.BC7 || (seen != 0 && texture.graphicsFormat != format))
+                texture.format != FaceFormat || (seen != 0 && texture.graphicsFormat != format))
             {
                 Debug.Log("[SOE Parallax] Stock cubemap face " + renderer.name + " unresolved: " +
                           (texture == null ? "missing" : texture.name + " " + texture.width + "x" + texture.height +

@@ -332,12 +332,22 @@ struct Runtime {
     }
 };
 static std::unique_ptr<Runtime> runtime;
+#if defined(KOE_RETOOLED_SHADOW)
+static std::atomic<uint64_t> seenVs{0}, seenPs{0}, matchedVs{0}, matchedPs{0};
+#endif
 extern "C" __declspec(dllexport) int ReadShadowDrawBatching(uint64_t* values,unsigned count){
     if(!values||count<10)return -1;
     std::lock_guard<std::recursive_mutex> lock(gate);
     values[0]=initialized;values[1]=failed;values[2]=accepted;values[3]=batches;values[4]=mergedObjects;
     values[5]=gpuMatrixCopies;values[6]=recoveredOriginalDraws;values[7]=submittedRecoverySkips;
-    values[8]=mappedSnapshotBytes;values[9]=redirectedMappings;return 0;
+    values[8]=mappedSnapshotBytes;values[9]=redirectedMappings;
+#if defined(KOE_RETOOLED_SHADOW)
+    if(count>=15){
+        values[10]=seenVs.load(); values[11]=seenPs.load(); values[12]=matchedVs.load();
+        values[13]=matchedPs.load(); values[14]=draws;
+    }
+#endif
+    return 0;
 }
 static void BeforeBoundary() {
     if(inside)return;
@@ -385,14 +395,26 @@ static HRESULT STDMETHODCALLTYPE NewLayout(ID3D11Device* d,const D3D11_INPUT_ELE
 static HRESULT STDMETHODCALLTYPE NewVS(ID3D11Device* d,const void* code,SIZE_T size,ID3D11ClassLinkage* linkage,ID3D11VertexShader** out) {
     std::lock_guard<std::recursive_mutex> lock(gate);
     auto hr=originalCreateVS(d,code,size,linkage,out);
+#if defined(KOE_RETOOLED_SHADOW)
+    if(!inside&&SUCCEEDED(hr)&&out&&*out) ++seenVs;
+#endif
     if(!inside&&SUCCEEDED(hr)&&out&&*out&&!linkage&&Hash(code,size)=="aa4b0478faaa884ac199b5eb3062ce4d9c27a96984fee1de66bba81707e747de") {
+#if defined(KOE_RETOOLED_SHADOW)
+        ++matchedVs;
+#endif
         UINT yes=1;(*out)->SetPrivateData(shaderTag,sizeof(yes),&yes);
         if(!timingContext){ComPtr<ID3D11DeviceContext> base;d->GetImmediateContext(&base);base.As(&timingContext);}
     }return hr;
 }
 static HRESULT STDMETHODCALLTYPE NewPS(ID3D11Device* d,const void* code,SIZE_T size,ID3D11ClassLinkage* linkage,ID3D11PixelShader** out) {
     auto hr=originalCreatePS(d,code,size,linkage,out);
+#if defined(KOE_RETOOLED_SHADOW)
+    if(!inside&&SUCCEEDED(hr)&&out&&*out) ++seenPs;
+#endif
     if(!inside&&SUCCEEDED(hr)&&out&&*out&&!linkage&&Hash(code,size)=="8dc2c81abf29c14b28acdb4fab3069096787238c56c4ba8ae028dfb6f6632798") {
+#if defined(KOE_RETOOLED_SHADOW)
+        ++matchedPs;
+#endif
         UINT yes=1;(*out)->SetPrivateData(shaderTag,sizeof(yes),&yes);
     }return hr;
 }

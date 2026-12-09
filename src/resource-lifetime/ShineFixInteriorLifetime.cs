@@ -19,6 +19,13 @@ namespace KerbalOverEngineering
 
         private void Awake()
         {
+#if KOE_RETOOLED
+            if (!Soe.Menu.StartupOptions.Enabled("loading"))
+            {
+                Destroy(this);
+                return;
+            }
+#endif
             Type interior = null;
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {

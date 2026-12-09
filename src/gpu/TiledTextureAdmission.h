@@ -33,7 +33,11 @@ class TiledTextureAdmission
             const auto marked = texture->SetPrivateDataInterface(tag, this);
             if (FAILED(marked)) return marked;
             return registry.Register(residency, [this](TiledTextureResidency& state) {
+#if !defined(KOE_RETOOLED_TEXTURE_CACHE)
                 if (phase && !phase->Seal()) return E_PENDING;
+#endif
+                // Each image is fully registered before return from CreateTexture2D.
+                // Its archive restore waits for its own published bytes.
                 return archive->Restore(archived, state, device, context);
             }) ? S_OK : E_UNEXPECTED;
         }

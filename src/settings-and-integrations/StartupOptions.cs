@@ -40,6 +40,9 @@ namespace Soe.Menu
             "physics", "parts", "rendering", "loading", "terrain", "portraits", "save-load",
             "community-loading", "community-textures",
             "far-aerodynamics", "far-geometry", "far-integration", "far-textures",
+#if KOE_RETOOLED
+            "waterfall-lifetime", "waterfall-numeric", "flight-shock-tangent", "Firefly.StockTrailGate",
+#endif
             "Firefly.ZeroStrengthGate", "Firefly.DepthLighting", "Firefly.GlobalCommandDedup", "Firefly.AtomicCalls",
             "Firefly.DepthBudget", "Firefly.NativeDepth", FireflyEffects, ParallaxMemory, WaterfallEffects, PlanetShineLighting,
             WetTrees, HorizonSeam, DeferredSsrCleanup, EveMappedDds, EveCurveBake,
@@ -57,18 +60,44 @@ namespace Soe.Menu
         private static string ConfigFile { get { return Path.Combine(DataDirectory, "options.cfg"); } }
         private static readonly Dictionary<string, bool> Running = Read();
 
-        public static bool CommunityInstalled { get { return AssemblyInstalled("KSPCommunityFixes"); } }
+        public static bool CommunityInstalled
+        {
+            get
+            {
+#if KOE_RETOOLED
+                return AppDomain.CurrentDomain.GetAssemblies().Any(assembly =>
+                    assembly.GetName().Name == "KSPCommunityFixes" &&
+                    assembly.GetType("KSPCommunityFixes.KSPCommunityFixes", false) != null);
+#else
+                return AssemblyInstalled("KSPCommunityFixes");
+#endif
+            }
+        }
         public static bool FarInstalled { get { return AssemblyInstalled("FerramAerospaceResearch"); } }
         public static bool FireflyInstalled { get { return AssemblyInstalled("Firefly"); } }
         public static bool ParallaxInstalled { get { return AssemblyInstalled("ParallaxContinued"); } }
         public static bool WaterfallInstalled { get { return AssemblyInstalled("Waterfall"); } }
         internal static bool PlanetShineInstalled { get { return AssemblyInstalled("PlanetShine"); } }
-        internal static bool FireflyPortInstalled { get { return AssemblyInstalled("StockOverEngineering.Firefly"); } }
+        internal static bool FireflyPortInstalled
+        {
+            get
+            {
+#if KOE_RETOOLED
+                return Koe.Retooled.RetooledRuntime.IsReviewedAssembly(typeof(Versioning).Assembly) &&
+                    RetooledPayload("KOE.Retooled.Firefly.dll.koepayload");
+#else
+                return AssemblyInstalled("StockOverEngineering.Firefly");
+#endif
+            }
+        }
 
         internal static bool WaterfallPortInstalled
         {
             get
             {
+#if KOE_RETOOLED
+                return RetooledPayload("KOE.Retooled.Waterfall.dll.koepayload");
+#else
                 if (FlightModCompatibility.WaterfallAvailable) return true;
                 var assembly = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(
                     candidate => candidate.GetName().Name == "WaterfallMaterialBatchRuntime");
@@ -77,6 +106,7 @@ namespace Soe.Menu
                 return assembly.GetType("WaterfallWork.WaterfallCompatibility", false) == null &&
                     type != null && type.GetField("EffectsEnabled",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) != null;
+#endif
             }
         }
 
@@ -84,7 +114,11 @@ namespace Soe.Menu
         {
             get
             {
+#if KOE_RETOOLED
+                return RetooledPayload("KOE.Retooled.Far.dll.koepayload");
+#else
                 return FlightModCompatibility.FarAvailable;
+#endif
             }
         }
 
@@ -99,11 +133,15 @@ namespace Soe.Menu
         {
             get
             {
+#if KOE_RETOOLED
+                return RetooledPayload("KOE.Retooled.Far.dll.koepayload");
+#else
                 var helper = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(
                     assembly => assembly.GetName().Name == "StockOverEngineering.FarVoxelPool");
                 if (helper == null) return false;
                 var bootstrap = helper.GetType("Soe.FarVoxelPool.Bootstrap");
                 return bootstrap != null && (bool)bootstrap.GetProperty("Available").GetValue(null, null);
+#endif
             }
         }
 
@@ -127,6 +165,13 @@ namespace Soe.Menu
             return AppDomain.CurrentDomain.GetAssemblies().Any(
                 assembly => string.Equals(assembly.GetName().Name, name, StringComparison.OrdinalIgnoreCase));
         }
+
+#if KOE_RETOOLED
+        internal static bool RetooledPayload(string file)
+        {
+            return File.Exists(Path.Combine(DataDirectory, "Payloads", file));
+        }
+#endif
 
         public static bool Enabled(string key)
         {
@@ -183,6 +228,9 @@ namespace Soe.Menu
         {
             var values = Keys.ToDictionary(key => key,
                 key => key != FireflyEffects && key != DeferredSsrCleanup &&
+#if KOE_RETOOLED
+                    key != "flight-shock-tangent" &&
+#endif
                     key != EveMappedDds && key != ScattererShadowLifetime &&
                     key != ScattererScreenCopyReuse && key != EveCurveBake && key != EveIntersectionSort &&
                     key != EveOverlapMemo && key != EveTextureLookup && key != EveRenderLayerOrder &&
@@ -196,6 +244,11 @@ namespace Soe.Menu
             foreach (string key in new[] { DeferredSsrCleanup, EveMappedDds, EveRenderTextureBacking,
                 EveTargetLifetime, EveAlphaNames, EveCurveBake, ScattererMotionMatrices })
                 values[key] = true;
+#endif
+#if KOE_RETOOLED
+            values[FireflyEffects] = true;
+            values["Firefly.ZeroStrengthGate"] = true;
+            values["Firefly.StockTrailGate"] = true;
 #endif
             try
             {

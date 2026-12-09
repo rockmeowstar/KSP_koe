@@ -5,32 +5,34 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rockmeowstar/KSP_koe/releases/tag/0.17.3"><img src="docs/badges/release.png" height="20" alt="Release 0.17.3"></a>
+  <a href="https://github.com/rockmeowstar/KSP_koe/releases/tag/0.17.4">Release 0.17.4</a>
   <img src="docs/badges/ksp.png" height="20" alt="KSP 1.12.5">
   <img src="docs/badges/platform.png" height="20" alt="Windows x64">
   <a href="#tests-and-completed-checks"><img src="docs/badges/release-checks.png" height="20" alt="Release checks passed for a clean install and an upgrade"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/rockmeowstar/KSP_koe/releases/download/0.17.3/KerbalOverEngineering-0.17.3.zip">Download 0.17.3</a> ·
+  <a href="https://github.com/rockmeowstar/KSP_koe/releases/download/0.17.4/KerbalOverEngineering-0.17.4.zip">Download 0.17.4</a> ·
   <a href="https://spacedock.info/mod/4787/KerbalOverengineering%20%28KOE%29">SpaceDock / CKAN</a> ·
   <a href="https://forum.kerbalspaceprogram.com/topic/232077-1125-kerbaloverengineering-koe-performance-optimization-for-ksp-and-its-mods/">Forum</a> ·
   <a href="https://github.com/rockmeowstar/KSP_koe/issues">Report an issue</a>
 </p>
 
-KOE improves loading, resource use and flight performance in Kerbal Space Program 1.12.5. The **0.17** series brings the StockOverEngineering work into KOE, with grouped in-game options and optional integrations for popular mods.
+KOE improves loading, resource use and flight performance in Kerbal Space Program. The **0.17** series brings the StockOverEngineering work into KOE, with grouped in-game options and optional integrations for popular mods.
+
+**0.17.4** uses one ZIP for **KSP 1.12.5** and **KSP1Retooled 1.13 on Unity 6000.7**. KOE detects the game runtime at startup and loads the matching set of plugins. KSP 1.12.5 uses the gameplay binaries from 0.17.3. Retooled uses its own build, verified on RC41.
 
 **0.17.3** includes the qualified stock and resource fixes, the ReStock asset exclusions, and the Firefly 1.0.6 integration. ReStock's loader excludes 78 superseded stock models and 50 associated textures, subject to its whitelist. Firefly reuses compatible draw resources and releases its buffers with the effect. Stock atmospheric trail cameras are retired while Firefly owns that effect. [Release notes](https://github.com/rockmeowstar/KSP_koe/releases/tag/0.17.3)
 
 ## Install
 
 1. Close KSP. Install [HarmonyKSP](https://github.com/KSPModdingLibs/HarmonyKSP) and [ModuleManager](https://ksp.sarbian.com/jenkins/job/ModuleManager/).
-2. Download [KerbalOverEngineering-0.17.3.zip](https://github.com/rockmeowstar/KSP_koe/releases/download/0.17.3/KerbalOverEngineering-0.17.3.zip) and extract it into the KSP installation directory. The mod folder is `GameData/KerbalOverEngineering`.
+2. Download [KerbalOverEngineering-0.17.4.zip](https://github.com/rockmeowstar/KSP_koe/releases/download/0.17.4/KerbalOverEngineering-0.17.4.zip) and extract it into the KSP installation directory. The mod folder is `GameData/KerbalOverEngineering`.
 3. Start KSP normally. Open the KOE toolbar menu to configure the available categories, then save and restart KSP to apply changes.
 
 **Upgrading.** Move the existing `GameData/KerbalOverEngineering` folder outside `GameData` before extracting. Copy its `PluginData/options.cfg` into the new folder to retain your settings. Also move any separate `GameData/StockOverEngineering` installation outside `GameData`.
 
-The release was tested on Windows x64 with KSP **1.12.5.3190**. Direct3D 11 is required for several native graphics optimizations. ReStock, KSPCommunityFixes, Firefly and the other supported mods are installed separately. KOE checks the interfaces and resources that each integration uses and falls back to the original path when a check fails.
+The release targets Windows x64 and was checked with KSP **1.12.5.3190** and KSP1Retooled **RC41 (1.13.0.11103-pre)** on Direct3D 11. ReStock, KSPCommunityFixes, Firefly and the other supported mods are installed separately. KOE checks the interfaces and resources each integration uses and falls back to the original path when a check fails. Some Retooled features require a reviewed build of the game or the dependency.
 
 ## What is optimized?
 
@@ -49,6 +51,18 @@ The release was tested on Windows x64 with KSP **1.12.5.3190**. Direct3D 11 is r
 The menu groups features by the base game or the mod they affect. Browse [the settings categories](src/settings-and-integrations/OptionsWindow.cs) and [component sources](src/README.md).
 
 ## Measured performance
+
+### 0.17.4 Retooled payload
+
+On RC41 at 2560×1440 with full-resolution textures, the test ran one 15-second window at each of 17 orbital checkpoints per configuration. Both used FAR, ReStock, Parallax Continued, Waterfall, Firefly, Deferred and volumetric clouds. Volumetric clouds rendered in both runs.
+
+| Median across checkpoints | Without KOE | With KOE |
+| --- | ---: | ---: |
+| FPS | 48.16 | 48.86 |
+| Process RAM, GB | 9.18 | 6.89 |
+| Dedicated VRAM, GB | 5.08 | 4.93 |
+
+[Per-body Retooled comparison](docs/benchmarks/0.17.4/retooled-1440p.png)
 
 ### 0.17.3 release payload
 
@@ -80,6 +94,10 @@ Startup ends at the first ready main-menu frame. Flight results are medians acro
 The legacy README preserves the full-cycle comparisons, per-release graphs, test details and original limitations for 0.15.x and 0.16.x. Its 0.15.8 heavy-craft pair recorded **12.79 → 21.70 FPS** in powered flight and **73.45 → 67.45 seconds** total loading time. Those results use the legacy workload and cache protocol. [Historical measurements](https://github.com/rockmeowstar/KSP_koe/blob/adf0611b024705dba462ace23c3a9582941cbb2e/README.md#measured-performance) · [Legacy release notes](https://github.com/rockmeowstar/KSP_koe/blob/adf0611b024705dba462ace23c3a9582941cbb2e/RELEASE_NOTES.md)
 
 ## Tests and completed checks
+
+The 0.17.4 ZIP was checked against its file hashes. Isolated launches verified that stock KSP and Retooled each load their own runtime. The deeper performance checks are described with each benchmark.
+
+### 0.17.3 results
 
 | Check | Result | Scope |
 | --- | --- | --- |

@@ -3,10 +3,17 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using UnityEngine;
+#if KOE_RETOOLED
+using UnityEngine.Rendering;
+#else
 using KerbalOverEngineering.Options;
+#endif
 
 namespace KerbalOverEngineering.InstancedPointLights
 {
+#if KOE_RETOOLED
+    [KSPAddon(KSPAddon.Startup.Instantly, true)]
+#endif
     public sealed class Bootstrap : MonoBehaviour
     {
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -23,6 +30,26 @@ namespace KerbalOverEngineering.InstancedPointLights
         delegate void Set(int value);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         delegate IntPtr Pointer();
+#if KOE_RETOOLED
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        delegate void Read([In, Out] long[] values, int count);
+        private static Read counters;
+        private static Read uniformUploads;
+
+        public static long[] Counters()
+        {
+            var values = new long[18];
+            if (counters != null) counters(values, values.Length);
+            return values;
+        }
+
+        public static long[] UniformUploads()
+        {
+            var values = new long[4];
+            if (uniformUploads != null) uniformUploads(values, values.Length);
+            return values;
+        }
+#endif
         Set scene, mode;
         IntPtr renderEvent;
         bool lastAllowed;
@@ -37,7 +64,16 @@ namespace KerbalOverEngineering.InstancedPointLights
 
         public void Awake()
         {
+#if KOE_RETOOLED
+            bool auditUniforms = Environment.GetEnvironmentVariable("KOE_RETOOLED_UNIFORM_AUDIT") == "1";
+            if ((!auditUniforms && Environment.GetEnvironmentVariable("KOE_RETOOLED_POINT_LIGHTS") != "1") ||
+                !Koe.Retooled.RetooledOptions.Enabled("rendering") ||
+                !Koe.Retooled.RetooledRuntime.IsReviewedManagedAssembly(typeof(Versioning).Assembly) ||
+                SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11 ||
+                GraphicsSettings.currentRenderPipeline != null)
+#else
             if (!Settings.Enabled("Rendering.InstancedPointLights"))
+#endif
             {
                 Destroy(gameObject);
                 return;
@@ -53,11 +89,34 @@ namespace KerbalOverEngineering.InstancedPointLights
                     Destroy(gameObject);
                     return;
                 }
+#if KOE_RETOOLED
+                string parent = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+                string folder = Path.Combine(Path.GetDirectoryName(parent), "PluginData/Payloads");
+                IntPtr module = LoadLibraryW(Path.Combine(folder, "KoeRetooledD3D11.koedata"));
+#else
                 string folder = NativeAssets.Extract(Assembly.GetExecutingAssembly());
                 IntPtr module = LoadLibraryW(Path.Combine(folder, "KoeInstancedLights.dll"));
+#endif
                 if (module == IntPtr.Zero)
                     throw new InvalidOperationException("Native loader: " + Marshal.GetLastWin32Error());
+#if KOE_RETOOLED
+                if (auditUniforms)
+                {
+                    var read = Function<Read>(module, "ReadRetooledUniformUploads");
+                    int status = Function<Initialize>(module, "InitializeInstancedLights")(folder, 3);
+                    if (status != 0) throw new InvalidOperationException("Uniform upload audit: " + status);
+                    uniformUploads = read;
+                    DontDestroyOnLoad(gameObject);
+                    enabled = false;
+                    Debug.Log("[KOE Retooled] Direct3D 11 uniform upload audit active.");
+                    return;
+                }
+#endif
+#if KOE_RETOOLED
+                bool normalize = false;
+#else
                 bool normalize = Settings.Enabled("Rendering.BlendFactorNormalization");
+#endif
                 IntPtr configurePointer = GetProcAddress(module, "ConfigureBlendFactorNormalization");
                 if (configurePointer != IntPtr.Zero)
                 {
@@ -71,6 +130,10 @@ namespace KerbalOverEngineering.InstancedPointLights
                 int result = Function<Initialize>(module, "InitializeInstancedLights")(folder, 1);
                 if (result != 0)
                     throw new InvalidOperationException("Native init: " + result);
+#if KOE_RETOOLED
+                counters = Function<Read>(module, "ReadInstancedLights");
+                DontDestroyOnLoad(gameObject);
+#endif
                 Camera.onPostRender += PostRender;
                 Debug.Log("[KOE PointLights] enabled; individual point sources; unknown shader/shadow/cookie paths unchanged");
             }

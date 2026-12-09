@@ -187,6 +187,9 @@ namespace Soe.Menu
         {
             try
             {
+#if KOE_RETOOLED
+                if (!StartupOptions.IsSupported) return;
+#endif
                 var deferred = AccessTools.TypeByName("Deferred.Deferred");
                 if (deferred == null) return;
                 var updateCameras = AccessTools.DeclaredMethod(deferred, "HandleCameras", Type.EmptyTypes);

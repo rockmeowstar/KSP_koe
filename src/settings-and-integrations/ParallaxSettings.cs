@@ -21,8 +21,16 @@ internal static class ParallaxSettings
             case "SOE_PARALLAX_UV_POOL_LIMIT":
             case "SOE_PARALLAX_DOWNGRADE_DISTANT":
             case "SOE_PARALLAX_ACTIVE_DISTANT":
-            case "SOE_KOPERNICUS_PQS_PREWARM":
             case "SOE_STOCK_JOOL_MATERIAL_SLOTS":
+#if KOE_RETOOLED
+            case "SOE_PARALLAX_STOCK_SKYBOX":
+            case "SOE_PARALLAX_JOOL_PREPARE":
+            case "SOE_PARALLAX_STOCK_REPLACEMENT":
+                return Environment.GetEnvironmentVariable(key) == "0" ? "0" : "1";
+#else
+                return "1";
+#endif
+            case "SOE_KOPERNICUS_PQS_PREWARM":
             case "SOE_STOCK_SCALED_NATIVE_PROBE":
             case "SOE_STOCK_SCENERY_EVICTION":
             case "SOE_STOCK_FACILITY_EVICTION":
@@ -40,6 +48,9 @@ internal static class ParallaxSettings
             case "SOE_STOCK_SCALED_EVICTION_INDEX":
                 return Path.Combine(Directory, "stock-textures.tsv");
             case "SOE_PARALLAX_DISTANT_MIPS":
+#if KOE_RETOOLED
+                if (Environment.GetEnvironmentVariable(key) == "0") return null;
+#endif
                 return SoeParallaxRelease.DistantProfileDirectory;
             case "SOE_STOCK_JOOL_RGBA":
                 return JoolRgba;

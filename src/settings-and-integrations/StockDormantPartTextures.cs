@@ -34,8 +34,17 @@ internal sealed class StockDormantPartTextures
     {
         this.host = host;
         var loader = new DatabaseLoaderTexture_DDS();
+#if KOE_RETOOLED
+        var read = AccessTools.DeclaredMethod(typeof(DatabaseLoaderTexture_DDS), "Read",
+            new[] { typeof(string), typeof(bool) });
+        var readDds = (Func<string, bool, Texture2D>)Delegate.CreateDelegate(
+            typeof(Func<string, bool, Texture2D>), loader, read);
+        loadDds = path => readDds(path,
+            KSP.Retooled.Content.NormalMapTextures.IsNormalMapName(Path.GetFileNameWithoutExtension(path)));
+#else
         loadDds = (Func<string, Texture2D>)Delegate.CreateDelegate(typeof(Func<string, Texture2D>), loader,
-            AccessTools.DeclaredMethod(typeof(DatabaseLoaderTexture_DDS), "Read"));
+            AccessTools.DeclaredMethod(typeof(DatabaseLoaderTexture_DDS), "Read", new[] { typeof(string) }));
+#endif
         Patch(harmony, typeof(ProtoPartSnapshot), "Load", "BeforePart", typeof(Vessel), typeof(bool));
         if (includeVariants)
             Patch(harmony, typeof(ModulePartVariants), "ApplyVariant", "BeforeVariant",

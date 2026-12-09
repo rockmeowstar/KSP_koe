@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
 using Firefly;
 using HarmonyLib;
@@ -16,6 +17,14 @@ namespace FireflyIdleFix
         [DllImport("kernel32", CharSet = CharSet.Ansi, ExactSpelling = true)]
         private static extern IntPtr GetProcAddress(IntPtr module, string name);
 
+#if KOE_RETOOLED
+        [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern IntPtr LoadLibraryW(string path);
+        [DllImport("kernel32", ExactSpelling = true)]
+        private static extern bool FreeLibrary(IntPtr library);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+        private delegate int Initialize(string assets, int mode);
+#endif
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate IntPtr RegisterTexture(IntPtr texture);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -61,7 +70,14 @@ namespace FireflyIdleFix
         {
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11)
                 return false;
+#if KOE_RETOOLED
+            if (GetModuleHandleW("renderdoc.dll") != IntPtr.Zero)
+                return false;
+            var directory = Path.GetDirectoryName(typeof(NativeDepth).Assembly.Location);
+            var library = LoadLibraryW(Path.Combine(directory, "KoeRetooledD3D11.koedata"));
+#else
             var library = GetModuleHandleW("KoeInstancedLights.dll");
+#endif
             if (library == IntPtr.Zero)
                 return false;
             registerTexture = BindDelegate<RegisterTexture>(library, "RegisterFireflyDepthCamera");
@@ -71,13 +87,33 @@ namespace FireflyIdleFix
             scopes = BindDelegate<Counter>(library, "CountFireflyDepthScopes");
             if (registerTexture == null || unregisterTexture == null || render == null ||
                 omissions == null || scopes == null)
+            {
+#if KOE_RETOOLED
+                FreeLibrary(library);
+#endif
                 return false;
+            }
             callback = render();
             if (callback == IntPtr.Zero)
+            {
+#if KOE_RETOOLED
+                FreeLibrary(library);
+#endif
                 return false;
+            }
+#if KOE_RETOOLED
+            var initialize = BindDelegate<Initialize>(library, "InitializeInstancedLights");
+            int status = initialize == null ? -1 : initialize(directory, 0);
+            if (status != 0)
+            {
+                FreeLibrary(library);
+                Debug.LogWarning("[KOE Firefly NativeDepth] D3D11 initialization failed: " + status);
+                return false;
+            }
+#endif
             harmony.Patch(AccessTools.Method(typeof(AtmoFxModule), "CreateVesselFx"),
                 postfix: new HarmonyMethod(typeof(NativeDepth), "Register"));
-            harmony.Patch(AccessTools.Method(typeof(AtmoFxModule), "RemoveVesselFx"),
+            harmony.Patch(AccessTools.Method(typeof(AtmoFxModule), "RemoveVesselFx", new[] { typeof(bool) }),
                 prefix: new HarmonyMethod(typeof(NativeDepth), "Unregister"));
             Debug.Log("[SOE Firefly NativeDepth] D3D11 scope available");
             return true;
@@ -134,5 +170,6 @@ namespace FireflyIdleFix
 
         internal static long CountOmissions() { return omissions == null ? 0 : (long)omissions(); }
         internal static long CountScopes() { return scopes == null ? 0 : (long)scopes(); }
+        internal static int CountCameras() { return registrations.Count; }
     }
 }

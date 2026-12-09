@@ -16,7 +16,7 @@ using UnityEngine.Rendering;
 namespace FireflyIdleFix
 {
     // AI-generated comment: Nonpositive strength is clamped to zero by glow; both geometry passes return.
-    public sealed class Bootstrap : MonoBehaviour
+    public sealed partial class Bootstrap : MonoBehaviour
     {
         const string BundleSha = "abe1db2b133decab1c879ac03660dee919b3e245b6c659883a0ddd527ce6be28";
         const string Firefly106Sha = "91e11e3fbc41c3e56cf40745e1af7360811cf1892cf18d3bda8e4db3b9eb35ba";
@@ -25,8 +25,10 @@ namespace FireflyIdleFix
         static MethodInfo addBuffer, removeBuffer;
         static long skipped, active;
         static bool failed;
+#if !KOE_RETOOLED
         bool depthInstalled;
         bool nativeDepthInstalled;
+#endif
         sealed class State
         {
             public Camera Camera;
@@ -42,6 +44,7 @@ namespace FireflyIdleFix
                 return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant() == expected;
         }
 
+#if !KOE_RETOOLED
         public void Awake()
         {
             bool effects = Soe.Menu.StartupOptions.Enabled(Soe.Menu.StartupOptions.FireflyEffects);
@@ -89,22 +92,14 @@ namespace FireflyIdleFix
                 if (!Matches(Path.Combine(root, "Assets/fireflybundle.ksp"), BundleSha))
                     throw new NotSupportedException("Firefly shaders require a separate rendering review");
                 Type manager = typeof(AtmoFxModule).Assembly.GetType("Firefly.CameraManager", true);
-                managerInstance = manager.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
-                addBuffer = AccessTools.Method(manager, "AddCommandBuffer");
-                removeBuffer = AccessTools.Method(manager, "RemoveCommandBuffer");
-                if (managerInstance == null || addBuffer == null || removeBuffer == null)
-                    throw new MissingMemberException("CameraManager");
                 if (zero)
-                {
-                    harmony.Patch(AccessTools.Method(typeof(AtmoFxModule), "UpdateMaterialProperties"), transpiler: new HarmonyMethod(typeof(Bootstrap), "InsertGate"));
-                    harmony.Patch(AccessTools.Method(typeof(AtmoFxModule), "DestroyCommandBuffer"), prefix: new HarmonyMethod(typeof(Bootstrap), "Destroying"));
-                }
+                    BindZeroGate(harmony, manager);
 
                 if (atomic && !zero && !sharedGlobals && !passExperiment)
                     AtomicCalls.Bind(harmony);
                 if (passExperiment)
                 {
-                    EnvelopeCommands.Bind(harmony, manager, managerInstance, true);
+                    EnvelopeCommands.Bind(harmony, manager, manager.GetProperty("Instance"), true);
                     StockTrailGate.Bind(harmony);
                 }
                 nativeDepthInstalled = nativeDepth && NativeDepth.Bind(harmony);
@@ -121,6 +116,21 @@ namespace FireflyIdleFix
                 Debug.LogError("[FireflyIdleFix] Disabled: " + ex);
                 Destroy(this);
             }
+        }
+#endif
+
+        private static void BindZeroGate(Harmony harmony, Type manager)
+        {
+            managerInstance = manager.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
+            var signature = new[] { typeof(CameraEvent), typeof(CommandBuffer) };
+            addBuffer = AccessTools.Method(manager, "AddCommandBuffer", signature);
+            removeBuffer = AccessTools.Method(manager, "RemoveCommandBuffer", signature);
+            if (managerInstance == null || addBuffer == null || removeBuffer == null)
+                throw new MissingMemberException("Firefly.CameraManager command buffer contract changed.");
+            harmony.Patch(AccessTools.Method(typeof(AtmoFxModule), "UpdateMaterialProperties"),
+                transpiler: new HarmonyMethod(typeof(Bootstrap), "InsertGate"));
+            harmony.Patch(AccessTools.Method(typeof(AtmoFxModule), "DestroyCommandBuffer"),
+                prefix: new HarmonyMethod(typeof(Bootstrap), "Destroying"));
         }
 
         static IEnumerable<CodeInstruction> InsertGate(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
@@ -207,7 +217,11 @@ namespace FireflyIdleFix
                 if (!states.TryGetValue(module, out s))
                 {
                     object manager = managerInstance.GetValue(null, null);
-                    if (manager == null || FlightCamera.fetch == null || FlightCamera.fetch.mainCamera == null)
+                    if (manager == null || FlightCamera.fetch == null || FlightCamera.fetch.mainCamera == null
+#if KOE_RETOOLED
+                        || !fx.material.shader.isSupported || GraphicsSettings.currentRenderPipeline != null
+#endif
+                        )
                         return false;
                     s = new State
                     {
@@ -257,6 +271,7 @@ namespace FireflyIdleFix
             Debug.Log("[FireflyIdleFix] Counters: zero-output=" + skipped + " original=" + active);
         }
 
+#if !KOE_RETOOLED
         public void LateUpdate()
         {
             if (depthInstalled) DepthLighting.FrameStart();
@@ -267,5 +282,6 @@ namespace FireflyIdleFix
             if (depthInstalled) DepthLighting.Stop();
             if (nativeDepthInstalled) NativeDepth.Stop();
         }
+#endif
     }
 }

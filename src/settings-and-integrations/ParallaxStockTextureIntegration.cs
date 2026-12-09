@@ -18,8 +18,16 @@ internal static class ParallaxStockTextureIntegration
             pqs => pqs.GetComponentsInChildren<PQSMod_Parallax>(true).FirstOrDefault(item =>
                 item.sphere == pqs && item.modEnabled && item.enabled && (bool)terrainShader.GetValue(item)),
             ReplacesScaledSlot, ProtectedMaterials,
-            () => ParallaxSettings.JoolRgba, () => StockGalaxyCubemap.PreparedPack != null,
+            () => ParallaxSettings.JoolRgba, InitialSpaceCenterReady,
             RequestGas, SoeScatterResidency.CueFromStock).Register();
+    }
+
+    static bool InitialSpaceCenterReady()
+    {
+#if KOE_RETOOLED
+        if (ParallaxSettings.Get("SOE_PARALLAX_STOCK_SKYBOX") == "0") return true;
+#endif
+        return StockGalaxyCubemap.PreparedPack != null;
     }
 
     static bool ReplacesScaledSlot(string binding)

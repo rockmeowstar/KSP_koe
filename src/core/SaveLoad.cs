@@ -3,7 +3,9 @@ using System.IO;
 using System.Text;
 using HarmonyLib;
 using KSP.Localization;
+#if !KOE_RETOOLED
 using Soe.Menu;
+#endif
 using UnityEngine;
 
 namespace StockOverEngineering
@@ -16,12 +18,20 @@ namespace StockOverEngineering
 
         private void Awake()
         {
+#if KOE_RETOOLED
+            if (Koe.Retooled.RetooledOptions.Enabled("save-load"))
+#else
             if (StartupOptions.Enabled("save-load"))
+#endif
             {
                 var harmony = new Harmony(Owner);
                 try
                 {
+#if KOE_RETOOLED
+                    if (!Koe.Retooled.RetooledRuntime.IsReviewedAssembly(typeof(ConfigNode).Assembly))
+#else
                     if (typeof(ConfigNode).Module.ModuleVersionId != new Guid("4b449f28-41f8-4227-adfa-ad3149c8fdba"))
+#endif
                         throw new NotSupportedException("The stock reader has not been checked on this game build.");
                     var loader = AccessTools.DeclaredMethod(typeof(ConfigNode), "Load", new[] { typeof(string), typeof(bool) });
                     // Claim supported SFS files before KSPCF's general loader. The original

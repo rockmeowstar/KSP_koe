@@ -937,7 +937,11 @@ internal sealed class StockScaledTextureResidency
         {
             try
             {
+#if KOE_RETOOLED
+                var result = NativeReload.Invoke(null, new object[] { item.RetooledIdentity }) as Texture;
+#else
                 var result = NativeReload.Invoke(null, new object[] { item.OriginalId }) as Texture;
+#endif
                 if (item.Matches(result) && !result.isReadable &&
                     result.graphicsFormat == item.Sampler.GraphicsFormat)
                 {
@@ -1269,6 +1273,14 @@ internal sealed class StockScaledTextureResidency
         long bytes = 0;
         foreach (var item in candidates.Values)
         {
+#if KOE_RETOOLED
+            // RC41 took 54–120 ms per gas upload and 46–78 ms on the listed scenery textures.
+            // Entering Kerbin also restores its city and facility materials in one visible frame.
+            if (item.GasGiant || item.Name == "Flamethrower_Sprites_v1" ||
+                item.Name == "cryovolcano_E" || item.Name == "Smoke_Sprites_Dense" ||
+                item.Name == "ACgrassMask" || RetooledSceneryNeedsSynchronousRestore(item.SceneryRoles))
+                continue;
+#endif
             if (landmarkPin != null && Time.realtimeSinceStartup < landmarkPinUntil &&
                 (HasRole(item, landmarkPin) || HasRole(item, rocPin) || HasRole(item, facilityPin) ||
                  HasRole(item, waterPin)))
@@ -1366,6 +1378,21 @@ internal sealed class StockScaledTextureResidency
                   " rendererLookupMs=" + (afterRendererLookup - beforeRendererLookup).ToString("F1") +
                   " rendererBindMs=" + (scanMs - afterRendererLookup).ToString("F1"));
     }
+
+#if KOE_RETOOLED
+    private static bool RetooledSceneryNeedsSynchronousRestore(HashSet<string> roles)
+    {
+        if (roles == null)
+            return false;
+        foreach (string role in roles)
+            if (role == "city:Kerbin" || role == "facility" ||
+                role.StartsWith("facility:", StringComparison.Ordinal) ||
+                role.StartsWith("roc:", StringComparison.Ordinal) ||
+                role.StartsWith("landmark:", StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+#endif
 
     static HashSet<Material> FindUnusedQualityMaterials()
     {
@@ -1813,7 +1840,11 @@ internal sealed class StockScaledTextureResidency
     {
         internal readonly StockScaledTextureDefinition Definition;
         internal readonly StockTextureSampler Sampler;
+#if KOE_RETOOLED
+        internal readonly EntityId RetooledIdentity;
+#else
         internal readonly int OriginalId;
+#endif
         internal readonly string Name;
         readonly int width, height, mips;
         readonly Type textureType;
@@ -1842,7 +1873,11 @@ internal sealed class StockScaledTextureResidency
         {
             Definition = definition;
             Sampler = new StockTextureSampler(original);
+#if KOE_RETOOLED
+            RetooledIdentity = original.GetEntityId();
+#else
             OriginalId = original.GetInstanceID();
+#endif
             Name = original.name;
             width = original.width;
             height = original.height;

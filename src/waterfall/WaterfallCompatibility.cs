@@ -7,6 +7,11 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Waterfall;
+#if KOE_RETOOLED
+using RendererIdentity = UnityEngine.EntityId;
+#else
+using RendererIdentity = System.Int32;
+#endif
 
 namespace WaterfallWork
 {
@@ -23,12 +28,25 @@ namespace WaterfallWork
 
         public static void Initialize()
         {
+#if KOE_RETOOLED
+            if (Environment.GetEnvironmentVariable("KOE_RETOOLED_WATERFALL_NATIVE_BATCH") == "1")
+            {
+                try { BindBatch(); }
+                catch (Exception error)
+                {
+                    new Harmony(BatchOwner).UnpatchAll(BatchOwner);
+                    MaterialBatchRuntime.ReleaseNativeBridge();
+                    Debug.LogWarning("[KOE Waterfall] Unity 6 batch unavailable: " + error);
+                }
+            }
+#else
             try { BindBatch(); }
             catch (Exception error)
             {
                 new Harmony(BatchOwner).UnpatchAll(BatchOwner);
                 Debug.LogWarning("[KOE Waterfall] Batching unavailable: " + error);
             }
+#endif
             try { BindLifetime(); }
             catch (Exception error)
             {
@@ -73,12 +91,21 @@ namespace WaterfallWork
         {
             if (!__result) return;
             foreach (var renderer in (List<Renderer>)effectRenderers.GetValue(__instance))
-                if (renderer != null) PlumeRenderers.Record(renderer.GetInstanceID(), renderer);
+                if (renderer != null) PlumeRenderers.Record(Identity(renderer), renderer);
         }
 
         private static bool AllowShineFixRenderer(Renderer __1)
         {
-            return ReferenceEquals(__1, null) || !PlumeRenderers.Contains(__1.GetInstanceID(), __1);
+            return ReferenceEquals(__1, null) || !PlumeRenderers.Contains(Identity(__1), __1);
+        }
+
+        private static RendererIdentity Identity(Renderer renderer)
+        {
+#if KOE_RETOOLED
+            return renderer.GetEntityId();
+#else
+            return renderer.GetInstanceID();
+#endif
         }
 
         private static void RetireDestroyedPlumeRenderers(Scene scene)
@@ -88,14 +115,15 @@ namespace WaterfallWork
 
         internal sealed class WeakPlumeIndex
         {
-            private readonly Dictionary<int, WeakReference> renderers = new Dictionary<int, WeakReference>();
+            private readonly Dictionary<RendererIdentity, WeakReference> renderers =
+                new Dictionary<RendererIdentity, WeakReference>();
 
-            internal void Record(int id, object renderer)
+            internal void Record(RendererIdentity id, object renderer)
             {
                 if (!Contains(id, renderer)) renderers[id] = new WeakReference(renderer);
             }
 
-            internal bool Contains(int id, object renderer)
+            internal bool Contains(RendererIdentity id, object renderer)
             {
                 WeakReference reference;
                 if (!renderers.TryGetValue(id, out reference)) return false;
@@ -106,15 +134,15 @@ namespace WaterfallWork
 
             internal void RemoveDead(Predicate<object> dead)
             {
-                List<int> retired = null;
+                List<RendererIdentity> retired = null;
                 foreach (var renderer in renderers)
                 {
                     if (!dead(renderer.Value.Target)) continue;
-                    if (retired == null) retired = new List<int>();
+                    if (retired == null) retired = new List<RendererIdentity>();
                     retired.Add(renderer.Key);
                 }
                 if (retired != null)
-                    foreach (int id in retired) renderers.Remove(id);
+                    foreach (RendererIdentity id in retired) renderers.Remove(id);
             }
         }
 
@@ -163,6 +191,9 @@ namespace WaterfallWork
         private static void BindLifetime()
         {
             if (!MaterialBatchRuntime.EffectsEnabled) return;
+#if KOE_RETOOLED
+            if (!Koe.Retooled.RetooledOptions.Enabled("waterfall-lifetime")) return;
+#endif
             var effect = typeof(WaterfallEffect);
             var initialize = Required(effect, "InitializeEffect",
                 new[] { typeof(ModuleWaterfallFX), typeof(bool), typeof(bool) });
@@ -188,12 +219,16 @@ namespace WaterfallWork
             harmony.Patch(cleanup, postfix: Hook("AfterCleanup"));
             harmony.Patch(destroy, prefix: Hook("BeforeDestroy"));
             LifetimeInstalled = true;
+            Available = true;
             Debug.Log("[KOE Waterfall] Material cleanup hooks installed.");
         }
 
         private static void BindNumericLoops()
         {
             if (!MaterialBatchRuntime.EffectsEnabled) return;
+#if KOE_RETOOLED
+            if (!Koe.Retooled.RetooledOptions.Enabled("waterfall-numeric")) return;
+#endif
             var harmony = new Harmony(NumericOwner);
             var floatUpdate = Required(typeof(EffectIntegrator_Float), "Update", Type.EmptyTypes);
             var vectorUpdate = Required(typeof(EffectIntegrator_Vector3), "Update", Type.EmptyTypes);

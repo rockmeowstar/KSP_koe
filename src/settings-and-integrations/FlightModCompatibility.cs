@@ -19,6 +19,15 @@ namespace Soe.Menu
         internal static bool FarAvailable { get; private set; }
         internal static bool WaterfallAvailable { get; private set; }
 
+#if KOE_RETOOLED
+        public static void Initialize()
+        {
+            BindFar();
+            var workerLifetime = new GameObject("KOE Retooled FAR Worker Lifetime");
+            workerLifetime.AddComponent<FarWorkerLifetime>();
+            new GameObject("KOE Retooled FAR Voxel Pool").AddComponent<Soe.FarVoxelPool.Bootstrap>();
+        }
+#else
         private void Awake()
         {
             if (StartupOptions.FarInstalled) BindFar();
@@ -40,6 +49,7 @@ namespace Soe.Menu
                 Debug.LogWarning("[KOE Waterfall] Could not load integration: " + error);
             }
         }
+#endif
 
         private static void BindFar()
         {
@@ -61,7 +71,11 @@ namespace Soe.Menu
                     new[] { scalar, scalar, scalar, scalar, context });
                 if (method == null) throw new MissingMethodException(section.FullName, "CalculateAeroForces");
                 RewriteNormalization(PatchProcessor.GetOriginalInstructions(method));
+#if KOE_RETOOLED
+                if (Koe.Retooled.RetooledOptions.Enabled("far-aerodynamics"))
+#else
                 if (StartupOptions.Enabled("far-aerodynamics"))
+#endif
                 {
                     harmony.Patch(method, transpiler: new HarmonyMethod(typeof(FlightModCompatibility), "RewriteNormalization"));
                     FarForceKernels.Install(assembly);

@@ -1,3 +1,6 @@
+#if KOE_RETOOLED
+extern alias retooledTmp;
+#endif
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -5,8 +8,15 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Stopwatch = System.Diagnostics.Stopwatch;
+#if !KOE_RETOOLED
 using Soe.Menu;
+#endif
+#if KOE_RETOOLED
+using TMP_FontAsset = retooledTmp::TMPro.TMP_FontAsset;
+using AtlasPopulationMode = retooledTmp::TMPro.AtlasPopulationMode;
+#else
 using TMPro;
+#endif
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Profiling;
@@ -25,7 +35,14 @@ public sealed class VerifiedFontAtlasMemory : MonoBehaviour
 
     private IEnumerator Start()
     {
+#if KOE_RETOOLED
+        if (!Koe.Retooled.RetooledOptions.Enabled("loading") ||
+            !Koe.Retooled.RetooledRuntime.IsSupported(Versioning.version_major, Versioning.version_minor,
+                Application.unityVersion, AppDomain.CurrentDomain.GetAssemblies()) ||
+            Application.platform != RuntimePlatform.WindowsPlayer)
+#else
         if (!StartupOptions.Enabled("loading") || Application.platform != RuntimePlatform.WindowsPlayer)
+#endif
             yield break;
         string root = Path.GetDirectoryName(Path.GetDirectoryName(typeof(VerifiedFontAtlasMemory).Assembly.Location));
         string catalog = Path.Combine(root, "PluginData", "font-atlases.tsv");
@@ -37,8 +54,13 @@ public sealed class VerifiedFontAtlasMemory : MonoBehaviour
             if (row.Length == 4) reference[row[0]] = row;
         }
         var textures = Resources.FindObjectsOfTypeAll<TMP_FontAsset>().Where(font => font != null &&
+#if KOE_RETOOLED
+            font.atlasPopulationMode == AtlasPopulationMode.Static && font.atlasTexture != null && font.material != null &&
+            font.material.mainTexture == font.atlasTexture).Select(font => font.atlasTexture).Distinct().ToArray();
+#else
             font.fontAssetType == TMP_FontAsset.FontAssetTypes.SDF && font.atlas != null && font.material != null &&
             font.material.mainTexture == font.atlas).Select(font => font.atlas).Distinct().ToArray();
+#endif
         bool verify = Environment.GetEnvironmentVariable("KOE_VERIFY_STOCK_FONT") == "1";
         bool measure = verify || Environment.GetEnvironmentVariable("KOE_MEASURE_STOCK_FONT") == "1";
         long totalBytes = 0;

@@ -12,7 +12,11 @@ namespace Soe.Menu
         private const string WetRecipe = "WetSurfaceSlopeFix.koepatch";
         private const string HorizonRecipe = "AtmosphereHorizonFix.koepatch";
         private static readonly string Directory = Path.Combine(StartupOptions.DataDirectory, "VisualBugfixes");
+#if KOE_RETOOLED_CLOUD_VISUAL
+        private static readonly string NativePath = Path.Combine(Directory, "SoeVisualBugfixes.koepayload");
+#else
         private static readonly string NativePath = Path.Combine(Directory, "SoeVisualBugfixes.bin");
+#endif
         private static string wetUnavailable, horizonUnavailable, initializationError;
 
         [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
@@ -46,6 +50,13 @@ namespace Soe.Menu
 
         private void Awake()
         {
+#if KOE_RETOOLED_CLOUD_VISUAL
+            if (!StartupOptions.IsSupported)
+            {
+                StartupOptions.Disarm(this);
+                return;
+            }
+#endif
             wetUnavailable = Check("EVEManager", "Environmental Visual Enhancements", WetRecipe);
             if (wetUnavailable == null && !StartupOptions.AssemblyInstalled("Deferred"))
                 wetUnavailable = "Requires Deferred for EVE wet surfaces.";

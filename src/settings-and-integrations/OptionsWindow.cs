@@ -6,7 +6,11 @@ using UnityEngine;
 
 namespace Soe.Menu
 {
+#if KOE_RETOOLED
+    [KSPAddon(KSPAddon.Startup.MainMenu, true)]
+#else
     [KSPAddon(KSPAddon.Startup.Instantly, true)]
+#endif
     public sealed class OptionsWindow : MonoBehaviour
     {
         private const string Lock = "StockOverEngineering.Options";
@@ -132,6 +136,7 @@ namespace Soe.Menu
         }
 
         private ApplicationLauncherButton button;
+        private int windowId;
         private Texture2D icon, optionIcons, artwork;
         private Texture2D optionTileGray, optionTileGreen, grayTile, greenTile;
         private Texture2D steel, headingMetal, inactiveGrip, selectionGrip, hoverGrip;
@@ -151,9 +156,21 @@ namespace Soe.Menu
         private bool planetShineAvailable, planetShineSupported;
         private Section section;
         private string status = "";
+#if KOE_RETOOLED
+        private readonly HashSet<string> stockOptions = new HashSet<string>(StringComparer.Ordinal);
+#endif
 
         private void Awake()
         {
+#if KOE_RETOOLED
+            if (!Koe.Retooled.RetooledRuntime.IsSupported(Versioning.version_major, Versioning.version_minor,
+                    Application.unityVersion, AppDomain.CurrentDomain.GetAssemblies()))
+            {
+                Destroy(this);
+                return;
+            }
+#endif
+            windowId = GetInstanceID();
             DontDestroyOnLoad(gameObject);
             try
             {
@@ -271,6 +288,9 @@ namespace Soe.Menu
         private void Open()
         {
             draft = StartupOptions.Read();
+#if KOE_RETOOLED
+            RefreshRetooledStockOptions();
+#endif
             dirty = false;
             status = "";
             communityAvailable = StartupOptions.CommunityInstalled;
@@ -278,11 +298,24 @@ namespace Soe.Menu
             fireflyAvailable = StartupOptions.FireflyInstalled;
             fireflyPortAvailable = fireflyAvailable && StartupOptions.FireflyPortInstalled;
             parallaxAvailable = StartupOptions.ParallaxInstalled;
+#if KOE_RETOOLED
+            parallaxMemorySupported = parallaxAvailable &&
+                Koe.Retooled.RetooledRuntime.HasRetooledTextureLoader(AppDomain.CurrentDomain.GetAssemblies()) &&
+                Koe.Retooled.RetooledRuntime.HasParallaxProfile(typeof(Versioning).Assembly,
+                    Path.Combine(StartupOptions.DataDirectory, "Parallax")) &&
+                StartupOptions.RetooledPayload("KOE.Retooled.Parallax.dll.koepayload");
+#else
             parallaxMemorySupported = parallaxAvailable && ParallaxStartup.Available;
+#endif
             waterfallAvailable = StartupOptions.WaterfallInstalled;
             waterfallPortAvailable = waterfallAvailable && StartupOptions.WaterfallPortInstalled;
             planetShineAvailable = StartupOptions.PlanetShineInstalled;
+#if KOE_RETOOLED
+            planetShineSupported = planetShineAvailable && StartupOptions.AssemblyInstalled("KOE.Retooled.Companions") &&
+                Koe.Retooled.RetooledRuntime.IsReviewedManagedAssembly(typeof(Versioning).Assembly);
+#else
             planetShineSupported = planetShineAvailable && PlanetShineLighting.Supported;
+#endif
             farPhysicsSupported = farAvailable && StartupOptions.FarPhysicsSupported;
             farVoxelPoolSupported = farAvailable && StartupOptions.FarVoxelPoolSupported;
             farIntegrationSupported = farAvailable && StartupOptions.FarIntegrationSupported;
@@ -375,7 +408,7 @@ namespace Soe.Menu
                 locked = true;
             }
             else if (!inside) ReleaseLock();
-            try { area = GUI.Window(GetInstanceID(), area, Draw, GUIContent.none, GUIStyle.none); }
+            try { area = GUI.Window(windowId, area, Draw, GUIContent.none, GUIStyle.none); }
             finally { GUI.skin = previousSkin; }
         }
 
@@ -733,6 +766,9 @@ namespace Soe.Menu
 
         private bool IsSupported(Option option)
         {
+#if KOE_RETOOLED
+            if (option.Group == Section.Stock) return stockOptions.Contains(option.Key);
+#endif
             if (option.Group == Section.Bugfixes || option.Group == Section.CloudPack ||
                 option.Group == Section.FreeIva || option.Group == Section.CameraTools)
                 return UnsupportedReason(option) == null;
@@ -746,8 +782,47 @@ namespace Soe.Menu
             return option.Key == "far-textures" ? farTexturesSupported : farPhysicsSupported;
         }
 
+#if KOE_RETOOLED
+        private void RefreshRetooledStockOptions()
+        {
+            stockOptions.Clear();
+            if (StartupOptions.AssemblyInstalled("KOE.Retooled.StockLifecycle"))
+                stockOptions.Add("save-load");
+            if (StartupOptions.AssemblyInstalled("KOE.Retooled.Portraits"))
+                stockOptions.Add("portraits");
+            if (StartupOptions.AssemblyInstalled("KOE.Retooled.StockResidency"))
+                stockOptions.Add("loading");
+            string manifest = Path.Combine(StartupOptions.DataDirectory, "retooled-modules.tsv");
+            if (!File.Exists(manifest)) return;
+            foreach (string row in File.ReadLines(manifest))
+            {
+                int separator = row.IndexOf('\t');
+                if (separator > 0 && row[0] != '#')
+                    stockOptions.Add(Koe.Retooled.RetooledOptions.StockCategory(row.Substring(0, separator)));
+            }
+        }
+#endif
+
         private static string UnsupportedReason(Option option)
         {
+#if KOE_RETOOLED
+            switch (option.Group)
+            {
+                case Section.CloudPack:
+                    return StartupOptions.AssemblyInstalled("KOE.Retooled.Cloud")
+                        ? null : "Requires the Retooled cloud adapter.";
+                case Section.Bugfixes:
+                    string assembly = option.Key == StartupOptions.DeferredSsrCleanup
+                        ? "KOE.Retooled.Cloud" : "KOE.Retooled.CloudVisual";
+                    return StartupOptions.AssemblyInstalled(assembly) ? null : "Requires the corresponding Retooled adapter.";
+                case Section.FreeIva:
+                case Section.CameraTools:
+                    return StartupOptions.AssemblyInstalled("KOE.Retooled.Companions")
+                        ? null : "Requires the Retooled companion mod adapter.";
+                default:
+                    return "Requires the corresponding Retooled adapter.";
+            }
+#else
             if (option.Group == Section.FreeIva)
                 return OptionalInteriorPatches.FreeIvaSupported(option.Key) ? null : "The FreeIVA method for this option has changed.";
             if (option.Group == Section.CameraTools)
@@ -780,6 +855,7 @@ namespace Soe.Menu
             if (option.Key == "far-textures") return "Requires the SOE texture bridge and a compatible KSPCF loader.";
             if (option.Key == "far-integration") return "Requires the SOE drag cube integration.";
             return "Could not bind the FAR aerodynamic calculation. See KSP.log.";
+#endif
         }
 
         private void DrawFooter(Rect rect)

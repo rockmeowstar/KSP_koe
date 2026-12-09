@@ -45,23 +45,27 @@ public sealed class SoeScatterResidency : MonoBehaviour
 
     void Awake()
     {
-        if (ParallaxSettings.Get("SOE_PARALLAX_SCATTER_RESIDENCY") != "1")
+        bool scatterTextures = ParallaxSettings.Get("SOE_PARALLAX_SCATTER_RESIDENCY") == "1";
+#if !KOE_RETOOLED
+        if (!scatterTextures)
             return;
+#endif
         var harmony = new Harmony(Owner);
         try
         {
-            if (Preload == null)
-                throw new MissingMethodException("Parallax.ScatterRenderer", "PreloadTextures");
-            Patch(harmony, typeof(ScatterManager), "DominantBodyLoaded", new[] { typeof(string), typeof(bool) },
-                  "BeginBody", "EndBody", "FinishInitialising");
-            Patch(harmony, typeof(ScatterManager), "DominantBodyUnloaded", new[] { typeof(string), typeof(bool) },
-                  "UnloadBody");
-            Patch(harmony, typeof(ScatterManager), "OnDestroy", Type.EmptyTypes, "DestroyManager");
-            Patch(harmony, typeof(ScatterManager), "OnCameraPreCull", new[] { typeof(Camera) }, "BeforeCull");
-            Patch(harmony, typeof(ScatterRenderer), "PreloadMaterialTextures",
-                  new[] { typeof(MaterialParams).MakeByRefType() }, "BeforePreload");
-            if (StockGalaxyCubemap.PreparedPack != null ||
-                Environment.GetEnvironmentVariable("SOE_PARALLAX_SKYBOX_TEXTURE_LIMIT") == "1")
+            if (scatterTextures)
+                InstallScatterTextureHooks(harmony);
+#if KOE_RETOOLED
+            else if (ParallaxSettings.Get("SOE_PARALLAX_SCATTER_SHADER_PREWARM") == "1")
+                Patch(harmony, typeof(ScatterManager), "DominantBodyLoaded", new[] { typeof(string), typeof(bool) },
+                      null, "EndBody");
+#endif
+            bool hookSkybox = StockGalaxyCubemap.PreparedPack != null ||
+                Environment.GetEnvironmentVariable("SOE_PARALLAX_SKYBOX_TEXTURE_LIMIT") == "1";
+#if KOE_RETOOLED
+            hookSkybox &= ParallaxSettings.Get("SOE_PARALLAX_STOCK_SKYBOX") == "1";
+#endif
+            if (hookSkybox)
                 Patch(harmony, typeof(Parallax.Scaled_System.SkyboxControl), "ExtractSkyboxFrom",
                       new[] { typeof(GameObject) }, "CaptureTextureLimit", finalizer: "RestoreTextureLimit");
             if (ParallaxSettings.Get("SOE_PARALLAX_STOCK_TEXTURE_AUDIT") == "1")
@@ -71,7 +75,8 @@ public sealed class SoeScatterResidency : MonoBehaviour
             GameEvents.onGameSceneLoadRequested.Add(SceneSwitch);
             DontDestroyOnLoad(gameObject);
             installed = true;
-            Debug.Log("[SOE Scatter Residency] Installed");
+            if (scatterTextures)
+                Debug.Log("[SOE Scatter Residency] Installed");
 #if !KOE_SHARED_STOCK
             string sourceIndex = ParallaxSettings.Get("SOE_STOCK_SCALED_RESTORE_INDEX");
             if (!string.IsNullOrEmpty(sourceIndex))
@@ -157,6 +162,20 @@ public sealed class SoeScatterResidency : MonoBehaviour
             harmony.UnpatchAll(Owner);
             Debug.LogException(e);
         }
+    }
+
+    static void InstallScatterTextureHooks(Harmony harmony)
+    {
+        if (Preload == null)
+            throw new MissingMethodException("Parallax.ScatterRenderer", "PreloadTextures");
+        Patch(harmony, typeof(ScatterManager), "DominantBodyLoaded", new[] { typeof(string), typeof(bool) },
+              "BeginBody", "EndBody", "FinishInitialising");
+        Patch(harmony, typeof(ScatterManager), "DominantBodyUnloaded", new[] { typeof(string), typeof(bool) },
+              "UnloadBody");
+        Patch(harmony, typeof(ScatterManager), "OnDestroy", Type.EmptyTypes, "DestroyManager");
+        Patch(harmony, typeof(ScatterManager), "OnCameraPreCull", new[] { typeof(Camera) }, "BeforeCull");
+        Patch(harmony, typeof(ScatterRenderer), "PreloadMaterialTextures",
+              new[] { typeof(MaterialParams).MakeByRefType() }, "BeforePreload");
     }
 
     void SceneSwitch(GameScenes _)

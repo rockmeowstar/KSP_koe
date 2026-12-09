@@ -3,11 +3,17 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+#if !KOE_RETOOLED
 using System.Reflection.Emit;
+#endif
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
-using Object = UnityEngine.Object;
+#if KOE_RETOOLED
+using ColliderId = UnityEngine.EntityId;
+#else
+using ColliderId = System.Int32;
+#endif
 
 namespace StockOverEngineering
 {
@@ -18,12 +24,20 @@ namespace StockOverEngineering
         static readonly ConditionalWeakTable<Part, HashSet<Material>> Owned =
             new ConditionalWeakTable<Part, HashSet<Material>>();
         static readonly HashSet<Material> Pending = new HashSet<Material>();
-        static readonly HashSet<int> PreviousColliders = new HashSet<int>();
+#if KOE_RETOOLED
+        static readonly HashSet<Material> PendingOrbitMaterials = new HashSet<Material>();
+#endif
+        static readonly HashSet<ColliderId> PreviousColliders = new HashSet<ColliderId>();
         static readonly HashSet<PQ> PendingQuads = new HashSet<PQ>();
         static FlightResourceLifetime instance;
         static bool scheduled;
         static int materialsReleased;
+#if KOE_RETOOLED
+        static bool quitting;
+#endif
+#if !KOE_RETOOLED
         static int camerasReleased;
+#endif
         static int collidersReleased;
         static bool trackColliders;
 
@@ -56,12 +70,18 @@ namespace StockOverEngineering
 
         static void Install()
         {
+#if KOE_RETOOLED
+            if (!Koe.Retooled.RetooledRuntime.IsReviewedAssembly(typeof(Part).Assembly))
+#else
             if (typeof(Part).Module.ModuleVersionId != new Guid("4b449f28-41f8-4227-adfa-ad3149c8fdba"))
+#endif
                 throw new NotSupportedException("Flight resource ownership has not been reviewed for this assembly");
-            var initialize = AccessTools.DeclaredMethod(typeof(ModulePartVariants), "OnAwake");
-            var destroy = AccessTools.DeclaredMethod(typeof(Part), "OnDestroy");
+            var initialize = AccessTools.DeclaredMethod(typeof(ModulePartVariants), "OnAwake", Type.EmptyTypes);
+            var destroy = AccessTools.DeclaredMethod(typeof(Part), "OnDestroy", Type.EmptyTypes);
+#if !KOE_RETOOLED
             var overlays = AccessTools.DeclaredMethod(typeof(FlightVesselOverlays), "OnDestroy");
-            var quadDestroy = AccessTools.DeclaredMethod(typeof(PQSMod_QuadMeshColliders), "OnQuadDestroy");
+#endif
+            var quadDestroy = AccessTools.DeclaredMethod(typeof(PQSMod_QuadMeshColliders), "OnQuadDestroy", new[] { typeof(PQ) });
             var harmony = new Harmony(Owner);
             var patch = typeof(FlightResourceLifetime);
             try
@@ -69,13 +89,20 @@ namespace StockOverEngineering
                 if (FlightPatchOwnership.Available(initialize, "part variant materials") &&
                     FlightPatchOwnership.Available(destroy, "part teardown"))
                 {
+#if KOE_RETOOLED
+                    // RC41 reads shared materials and creates only the base variant's copies here.
+                    harmony.Patch(initialize, postfix: new HarmonyMethod(patch, "RememberBaseVariant"));
+#else
                     harmony.Patch(initialize, postfix: new HarmonyMethod(patch, "RememberBaseVariant"),
                         transpiler: new HarmonyMethod(patch, "TrackRendererMaterials"));
+#endif
                     harmony.Patch(destroy, finalizer: new HarmonyMethod(patch, "PartDestroyed"));
                 }
+#if !KOE_RETOOLED
                 if (FlightPatchOwnership.Available(overlays, "overlay camera"))
                     harmony.Patch(overlays, prefix: new HarmonyMethod(patch, "RememberCamera"),
                         finalizer: new HarmonyMethod(patch, "ReleaseCamera"));
+#endif
                 trackColliders = FlightPatchOwnership.Available(quadDestroy, "PQS collider");
                 if (trackColliders)
                     harmony.Patch(quadDestroy, postfix: new HarmonyMethod(patch, "RetireCollider"));
@@ -93,6 +120,7 @@ namespace StockOverEngineering
                 (part.partInfo == null || !ReferenceEquals(part.partInfo.partPrefab, part));
         }
 
+#if !KOE_RETOOLED
         static IEnumerable<CodeInstruction> TrackRendererMaterials(IEnumerable<CodeInstruction> source)
         {
             var original = AccessTools.PropertyGetter(typeof(Renderer), "material");
@@ -128,6 +156,7 @@ namespace StockOverEngineering
             if (current != null && current != previous) Owned.GetOrCreateValue(module.part).Add(current);
             return current;
         }
+#endif
 
         static void RememberBaseVariant(ModulePartVariants __instance)
         {
@@ -150,6 +179,9 @@ namespace StockOverEngineering
 
         static void ScheduleCleanup()
         {
+#if KOE_RETOOLED
+            if (quitting) return;
+#endif
             if (!scheduled && instance != null)
             {
                 scheduled = true;
@@ -157,10 +189,13 @@ namespace StockOverEngineering
             }
         }
 
-        internal static void RetireMaterial(Material material)
+        internal static void RetireOrbitMaterial(Material material)
         {
             if (material == null) return;
             Pending.Add(material);
+#if KOE_RETOOLED
+            PendingOrbitMaterials.Add(material);
+#endif
             ScheduleCleanup();
         }
 
@@ -168,10 +203,13 @@ namespace StockOverEngineering
         {
             yield return null;
             scheduled = false;
+#if KOE_RETOOLED
+            if (quitting) yield break;
+#endif
             foreach (var quad in PendingQuads)
             {
                 if (quad == null || !IsDormant(quad.meshCollider) ||
-                    !PreviousColliders.Contains(quad.meshCollider.GetInstanceID())) continue;
+                    !PreviousColliders.Contains(GetColliderId(quad.meshCollider))) continue;
                 var collider = quad.meshCollider;
                 quad.meshCollider = null;
                 DestroyImmediate(collider);
@@ -179,8 +217,18 @@ namespace StockOverEngineering
             }
             PendingQuads.Clear();
             Pending.RemoveWhere(material => material == null);
+#if KOE_RETOOLED
+            PendingOrbitMaterials.RemoveWhere(material => material == null);
+#endif
             if (Pending.Count == 0) yield break;
             var unused = new HashSet<Material>(Pending);
+#if KOE_RETOOLED
+            if (PendingOrbitMaterials.Count != 0)
+            {
+                FlightAuxiliaryLifetime.PreserveLiveOrbitMaterials(unused);
+                if (unused.Count == 0) yield break;
+            }
+#endif
             var shared = new List<Material>();
             foreach (var renderer in Resources.FindObjectsOfTypeAll<Renderer>())
             {
@@ -193,6 +241,9 @@ namespace StockOverEngineering
             foreach (var material in unused)
             {
                 Pending.Remove(material);
+#if KOE_RETOOLED
+                PendingOrbitMaterials.Remove(material);
+#endif
                 if (material == null) continue;
                 Destroy(material);
                 materialsReleased++;
@@ -205,6 +256,15 @@ namespace StockOverEngineering
                 collider.sharedMaterial == null;
         }
 
+        static ColliderId GetColliderId(MeshCollider collider)
+        {
+#if KOE_RETOOLED
+            return collider.GetEntityId();
+#else
+            return collider.GetInstanceID();
+#endif
+        }
+
         void BeginSceneChange(GameScenes destination)
         {
             if (Pending.Count != 0) ScheduleCleanup();
@@ -213,7 +273,7 @@ namespace StockOverEngineering
             foreach (var quad in Resources.FindObjectsOfTypeAll<PQ>())
             {
                 if (quad == null || quad.meshCollider == null) continue;
-                PreviousColliders.Add(quad.meshCollider.GetInstanceID());
+                PreviousColliders.Add(GetColliderId(quad.meshCollider));
                 if (IsDormant(quad.meshCollider)) PendingQuads.Add(quad);
             }
             if (PendingQuads.Count != 0) ScheduleCleanup();
@@ -222,13 +282,14 @@ namespace StockOverEngineering
         static void RetireCollider(PQ __0)
         {
             if (__0 != null && IsDormant(__0.meshCollider) &&
-                PreviousColliders.Contains(__0.meshCollider.GetInstanceID()))
+                PreviousColliders.Contains(GetColliderId(__0.meshCollider)))
             {
                 PendingQuads.Add(__0);
                 ScheduleCleanup();
             }
         }
 
+#if !KOE_RETOOLED
         static void RememberCamera(FlightVesselOverlays __instance, out Camera __state)
         {
             __state = __instance.overlayCamera;
@@ -243,11 +304,20 @@ namespace StockOverEngineering
             }
             return __exception;
         }
+#endif
 
         static void Report()
         {
+#if KOE_RETOOLED
+            quitting = true;
+#endif
             Debug.Log("[StockOverEngineering] flight-resource-lifetime materials=" + materialsReleased +
-                " cameras=" + camerasReleased + " colliders=" + collidersReleased + " pending=" + Pending.Count);
+#if KOE_RETOOLED
+                " cameras=stock" +
+#else
+                " cameras=" + camerasReleased +
+#endif
+                " colliders=" + collidersReleased + " pending=" + Pending.Count);
         }
     }
 }

@@ -52,8 +52,10 @@ namespace FireflyIdleFix
         static bool tested;
         static int readyFrames;
 #endif
+#if !KOE_RETOOLED
         static readonly int strengthId = Shader.PropertyToID("_EntryStrength");
         static readonly int disableBowshockId = Shader.PropertyToID("_DisableBowshock");
+#endif
         static readonly ConditionalWeakTable<AtmoFxModule, BufferPlan> plans =
             new ConditionalWeakTable<AtmoFxModule, BufferPlan>();
         static long originalCommands, emittedCommands, totalDraws;
@@ -74,6 +76,11 @@ namespace FireflyIdleFix
             public int LowerPassCandidate = 3;
             public int StableFrames;
             public bool PassOrderVerified;
+#if KOE_RETOOLED
+            public float EntryStrength;
+            public bool DisableBowshock;
+            public int ObservedInputs;
+#endif
             readonly CommandBuffer[] variants = new CommandBuffer[4];
             public int CacheHits { get; private set; }
             public int VariantBuilds { get; private set; }
@@ -220,6 +227,16 @@ namespace FireflyIdleFix
             }
             auditPasses = Environment.GetEnvironmentVariable("KOE_MEASURE_FIREFLY_PASSES") == "1";
             prunePasses = enablePassPruning;
+#if KOE_RETOOLED
+            if (prunePasses)
+            {
+                var update = AccessTools.DeclaredMethod(typeof(AtmoFxModule), "UpdateMaterialProperties", Type.EmptyTypes);
+                if (update == null)
+                    throw new MissingMethodException("Firefly.UpdateMaterialProperties");
+                CaptureShaderInputs(PatchProcessor.GetOriginalInstructions(update));
+                harmony.Patch(update, transpiler: new HarmonyMethod(typeof(EnvelopeCommands), "CaptureShaderInputs"));
+            }
+#endif
             harmony.Patch(AccessTools.Method(typeof(AtmoFxModule), "PopulateCommandBuffer"), prefix: new HarmonyMethod(typeof(EnvelopeCommands), "Populate"));
             if (prunePasses)
             {
@@ -229,6 +246,62 @@ namespace FireflyIdleFix
                     prefix: new HarmonyMethod(typeof(EnvelopeCommands), "Forget"));
             }
         }
+
+#if KOE_RETOOLED
+        private static List<CodeInstruction> CaptureShaderInputs(IEnumerable<CodeInstruction> source)
+        {
+            var code = new List<CodeInstruction>(source);
+            WrapMaterialWrite(code, "_EntryStrength", "SetFloat", typeof(float), "WriteStrength");
+            WrapMaterialWrite(code, "_DisableBowshock", "SetInt", typeof(int), "WriteBowshock");
+            return code;
+        }
+
+        private static void WrapMaterialWrite(List<CodeInstruction> code, string property, string setter,
+            Type valueType, string wrapper)
+        {
+            var method = AccessTools.DeclaredMethod(typeof(Material), setter, new[] { typeof(string), valueType });
+            int propertyIndex = code.FindIndex(i => i.opcode == OpCodes.Ldstr && Equals(i.operand, property));
+            int call = -1;
+            if (method != null && propertyIndex >= 0 &&
+                propertyIndex == code.FindLastIndex(i => i.opcode == OpCodes.Ldstr && Equals(i.operand, property)))
+                call = code.FindIndex(propertyIndex + 1, Math.Min(16, code.Count - propertyIndex - 1),
+                    i => i.Calls(method));
+            if (call < 0)
+                throw new NotSupportedException("Unexpected Firefly shader setter for " + property);
+
+            // Keep the value Firefly sets. Unity 6 can write these shader uniforms but does not expose them as getters.
+            var loadOwner = new CodeInstruction(OpCodes.Ldarg_0);
+            loadOwner.labels.AddRange(code[call].labels);
+            loadOwner.blocks.AddRange(code[call].blocks);
+            code[call].labels.Clear();
+            code[call].blocks.Clear();
+            code[call].opcode = OpCodes.Call;
+            code[call].operand = AccessTools.DeclaredMethod(typeof(EnvelopeCommands), wrapper);
+            code.Insert(call, loadOwner);
+        }
+
+        private static void WriteStrength(Material material, string property, float value, AtmoFxModule owner)
+        {
+            material.SetFloat(property, value);
+            BufferPlan plan;
+            if (plans.TryGetValue(owner, out plan) && ReferenceEquals(material, plan.Material))
+            {
+                plan.EntryStrength = value;
+                plan.ObservedInputs |= 1;
+            }
+        }
+
+        private static void WriteBowshock(Material material, string property, int value, AtmoFxModule owner)
+        {
+            material.SetInt(property, value);
+            BufferPlan plan;
+            if (plans.TryGetValue(owner, out plan) && ReferenceEquals(material, plan.Material))
+            {
+                plan.DisableBowshock = value != 0;
+                plan.ObservedInputs |= 2;
+            }
+        }
+#endif
 
         static void Append(List<Command> commands, EnvelopeGlobalSlots slots, int slot, int id, Vector4 value, bool isColor)
         {
@@ -252,6 +325,11 @@ namespace FireflyIdleFix
                     return;
                 plan.PassOrderVerified = true;
             }
+#if KOE_RETOOLED
+            if (plan.ObservedInputs != 3) return;
+            float strength = plan.EntryStrength;
+            int requested = SelectPassCount(strength, plan.DisableBowshock);
+#else
             float strength = material.GetFloat(strengthId);
 #if KOE_FIREFLY_ORACLE
             if (!tested && FlightGlobals.ready &&
@@ -262,6 +340,7 @@ namespace FireflyIdleFix
             }
 #endif
             int requested = SelectPassCount(strength, material.GetInt(disableBowshockId) != 0);
+#endif
             if (requested == plan.Passes)
             {
                 plan.StableFrames = 0;

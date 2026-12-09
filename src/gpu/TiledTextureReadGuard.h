@@ -56,6 +56,9 @@ class TiledTextureReadGuard
     std::atomic<size_t> trackedCount{0};
     std::atomic<UINT64> registryVersion{0};
     std::array<CachedView, 2048> views{};
+#if defined(KOE_RETOOLED_TEXTURE_CACHE)
+    bool memoizeViews = false;
+#endif
 
     // The caller keeps the resource alive until after its use. Publication
     // happens before the original creation call exposes the resource.
@@ -76,6 +79,14 @@ class TiledTextureReadGuard
 
     const Entry* LookupView(ID3D11ShaderResourceView* view)
     {
+#if defined(KOE_RETOOLED_TEXTURE_CACHE)
+        if (!memoizeViews)
+        {
+            Microsoft::WRL::ComPtr<ID3D11Resource> resource;
+            view->GetResource(&resource);
+            return Find(resource.Get());
+        }
+#endif
         const auto pointer = reinterpret_cast<uintptr_t>(view) >> 4;
         auto& cached = views[(pointer ^ (pointer >> 11)) & (views.size() - 1)];
         const auto version = registryVersion.load(std::memory_order_acquire);
@@ -98,6 +109,10 @@ class TiledTextureReadGuard
     }
 
 public:
+#if defined(KOE_RETOOLED_TEXTURE_CACHE)
+    // Only the render thread looks up views and enables memoization.
+    void EnableViewCache() { memoizeViews = true; }
+#endif
     enum class Stage { Vertex, Hull, Domain, Geometry, Pixel, Compute };
     explicit TiledTextureReadGuard(Context* renderer) : context(renderer)
     {

@@ -1,5 +1,7 @@
 using System;
+#if !KOE_RETOOLED
 using Soe.Menu;
+#endif
 using UnityEngine;
 using Waterfall;
 
@@ -11,7 +13,11 @@ namespace WaterfallWork
     public sealed class MaterialBatchRuntime : MonoBehaviour
     {
         private const string LogPrefix = "[SOE Waterfall Material Batch] ";
+#if KOE_RETOOLED
+        internal static readonly bool EffectsEnabled = Koe.Retooled.RetooledOptions.Enabled("waterfall-effects");
+#else
         internal static readonly bool EffectsEnabled = StartupOptions.Enabled(StartupOptions.WaterfallEffects);
+#endif
         private static MaterialBatchBridge bridge;
         [ThreadStatic] private static Pending current;
 #if !KOE_WATERFALL_COMPAT
@@ -23,6 +29,15 @@ namespace WaterfallWork
         {
             if (bridge == null) bridge = new MaterialBatchBridge();
         }
+
+#if KOE_RETOOLED
+        internal static void ReleaseNativeBridge()
+        {
+            if (bridge == null) return;
+            bridge.Dispose();
+            bridge = null;
+        }
+#endif
 
 #if KOE_WATERFALL_COMPAT
         internal static void BindSceneLifecycle()

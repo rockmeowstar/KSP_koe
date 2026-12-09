@@ -17,6 +17,14 @@ namespace StockOverEngineering.CrewPause
 
         internal static bool Attach(Harmony harmony)
         {
+#if KOE_RETOOLED
+            var rendered = AccessTools.DeclaredMethod(typeof(Kerbal), "HideHeadAfterPortrait", Type.EmptyTypes);
+            var overlay = AccessTools.DeclaredMethod(typeof(Kerbal), "CameraOverlayUpdate", Type.EmptyTypes);
+            var field = AccessTools.DeclaredField(typeof(Kerbal), "state");
+            if (rendered == null || overlay == null || field == null ||
+                field.FieldType != typeof(Kerbal.States) || Harmony.GetPatchInfo(rendered) != null)
+                return false;
+#else
             var avatar = AccessTools.DeclaredMethod(typeof(Kerbal), "kerbalAvatarUpdate");
             var seat = AccessTools.DeclaredMethod(typeof(Kerbal), "kerbalSeatCamUpdate");
             var overlay = AccessTools.DeclaredMethod(typeof(Kerbal), "CameraOverlayUpdate");
@@ -24,6 +32,7 @@ namespace StockOverEngineering.CrewPause
             if (overlay == null || field == null || field.FieldType != typeof(Kerbal.States) ||
                 !CanPatch(avatar, "Render") || !CanPatch(seat, "RenderDontRestore"))
                 return false;
+#endif
 
             var get = new DynamicMethod("ReadPortraitState", typeof(Kerbal.States),
                 new[] { typeof(Kerbal) }, typeof(Kerbal), true);
@@ -42,11 +51,18 @@ namespace StockOverEngineering.CrewPause
             writeState = (Action<Kerbal, Kerbal.States>)set.CreateDelegate(typeof(Action<Kerbal, Kerbal.States>));
             updateOverlay = (UpdateOverlay)Delegate.CreateDelegate(typeof(UpdateOverlay), overlay);
             var own = typeof(PortraitFirstFrame);
+#if KOE_RETOOLED
+            harmony.Patch(rendered, postfix: new HarmonyMethod(own, "AfterRetooledRender"));
+#else
             harmony.Patch(avatar, transpiler: new HarmonyMethod(own, "AfterAvatarRender"));
             harmony.Patch(seat, transpiler: new HarmonyMethod(own, "AfterSeatRender"));
+#endif
             return true;
         }
 
+#if KOE_RETOOLED
+        private static void AfterRetooledRender(Kerbal __instance) { Reveal(__instance); }
+#else
         private static bool CanPatch(MethodInfo target, string render)
         {
             return target != null && Harmony.GetPatchInfo(target) == null &&
@@ -94,10 +110,14 @@ namespace StockOverEngineering.CrewPause
                 AccessTools.DeclaredMethod(typeof(PortraitFirstFrame), "Reveal")));
             return code;
         }
+#endif
 
         private static void Reveal(Kerbal actor)
         {
-            if (readState(actor) != Kerbal.States.NO_SIGNAL || !CrewPauseFeature.Enabled ||
+            if (readState(actor) != Kerbal.States.NO_SIGNAL ||
+#if !KOE_RETOOLED
+                !CrewPauseFeature.Enabled ||
+#endif
                 actor.protoCrewMember == null ||
                 actor.protoCrewMember.rosterStatus == ProtoCrewMember.RosterStatus.Dead)
                 return;

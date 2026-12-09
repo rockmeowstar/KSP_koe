@@ -147,7 +147,9 @@ namespace CraftLinkFix
     public static class Patch
     {
         const string Id = "local.kerbaloverengineering.craft-links";
+#if !KOE_RETOOLED
         static readonly Guid Supported = new Guid("4b449f28-41f8-4227-adfa-ad3149c8fdba");
+#endif
         static readonly MethodInfo Find = typeof(KSPUtil).GetMethod("GetPartByCraftID", new[] { typeof(List<Part>), typeof(uint) });
         static Harmony harmony;
         public static MethodInfo ShipTarget()
@@ -157,17 +159,29 @@ namespace CraftLinkFix
 
         public static void Apply()
         {
+#if KOE_RETOOLED
+            if (!Koe.Retooled.RetooledOptions.Enabled("loading"))
+#else
             if (!KerbalOverEngineering.Options.Settings.Enabled("Stock.CraftLinkIndex"))
+#endif
                 return;
             if (harmony != null)
                 return;
+#if KOE_RETOOLED
+            if (!Koe.Retooled.RetooledRuntime.IsReviewedAssembly(typeof(ShipConstruct).Assembly))
+#else
             if (typeof(ShipConstruct).Assembly.ManifestModule.ModuleVersionId != Supported)
+#endif
                 throw new NotSupportedException("Unsupported KSP craft loader.");
             LinkScope.Validate();
             var ship = ShipTarget();
             var attach = AccessTools.DeclaredMethod(typeof(AttachNode), "FindAttachedPart", new[] { typeof(List<Part>) });
             if (ship == null || attach == null)
                 throw new NotSupportedException("Cannot find the part-link lookups expected by the craft loader.");
+#if KOE_RETOOLED
+            if (Harmony.GetPatchInfo(ship) != null || Harmony.GetPatchInfo(attach) != null)
+                return;
+#endif
             // AI-generated comment: Validate every changed site before installing either patch.
             TranspileShip(PatchProcessor.GetOriginalInstructions(ship)).ToList();
             TranspileAttach(PatchProcessor.GetOriginalInstructions(attach)).ToList();

@@ -26,6 +26,10 @@ namespace Soe.Menu
         {
             try
             {
+#if KOE_RETOOLED
+                if (!StartupOptions.Enabled(StartupOptions.EveAlphaNames) ||
+                    !StartupOptions.AssemblyInstalled("EVEManager")) return;
+#endif
                 var loader = CloudDdsUpload.FindLoader();
                 var module = loader == null ? null : loader.DeclaringType.Assembly;
                 var type = module == null ? null : module.GetType("Utils.TextureWrapper", false);
@@ -35,7 +39,9 @@ namespace Soe.Menu
                 if (setter == null || mask == null || !mask.FieldType.IsEnum ||
                     Enum.GetUnderlyingType(mask.FieldType) != typeof(int))
                     throw new NotSupportedException("Requires a compatible EVE alpha mask setter.");
+#if !KOE_RETOOLED
                 if (!StartupOptions.Enabled(StartupOptions.EveAlphaNames)) return;
+#endif
                 Initialize(mask.FieldType);
                 InitializePropertyIds(Shader.PropertyToID);
                 new Harmony(PatchId).Patch(setter,

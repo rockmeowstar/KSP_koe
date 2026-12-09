@@ -18,15 +18,19 @@ namespace FireflyIdleFix
         private static readonly ConditionalWeakTable<AerodynamicsFX, RetiredCameras> retired =
             new ConditionalWeakTable<AerodynamicsFX, RetiredCameras>();
         private static readonly FieldInfo velocityCamera = AccessTools.Field(typeof(FXCamera), "velocityCam");
+#if !KOE_RETOOLED
         private static readonly MethodInfo depthSceneSwitch = AccessTools.Method(typeof(FXDepthCamera), "OnSceneSwitch");
         private static readonly MethodInfo depthFitVessel = AccessTools.Method(typeof(FXDepthCamera), "OnCameraDistanceAdjustedToFitVessel");
+#endif
 
         internal static void Bind(Harmony harmony)
         {
             harmony.Patch(AccessTools.Method(typeof(AerodynamicsFX), "LateUpdate"),
                 prefix: new HarmonyMethod(typeof(StockTrailGate), "MaintainCameraOwnership"),
                 transpiler: new HarmonyMethod(typeof(StockTrailGate), "FilterCameraDetail"));
+#if !KOE_RETOOLED
             harmony.Patch(depthSceneSwitch, prefix: new HarmonyMethod(typeof(StockTrailGate), "DetachDepthEvents"));
+#endif
             Debug.Log("[KOE Firefly] Stock atmospheric trail ownership hook installed.");
         }
 
@@ -59,8 +63,16 @@ namespace FireflyIdleFix
             var vessel = FlightGlobals.ActiveVessel;
             if (vessel == null) return false;
             var firefly = owners.GetValue(vessel, findOwner).Module;
+#if KOE_RETOOLED
+            if (firefly == null || !firefly.isLoaded || firefly.fxVessel == null ||
+                firefly.fxVessel.commandBuffer == null)
+                return false;
+            var material = firefly.fxVessel.material;
+            return material != null && material.shader != null && material.shader.isSupported;
+#else
             return firefly != null && firefly.isLoaded && firefly.fxVessel != null &&
                 firefly.fxVessel.commandBuffer != null;
+#endif
         }
 
         private static EffectOwner FindOwner(Vessel vessel)
@@ -68,6 +80,7 @@ namespace FireflyIdleFix
             return new EffectOwner { Module = vessel.FindVesselModuleImplementing<AtmoFxModule>() };
         }
 
+#if !KOE_RETOOLED
         private static void DetachDepthEvents(FXDepthCamera __instance)
         {
             var scene = (EventData<GameScenes>.OnEvent)Delegate.CreateDelegate(
@@ -77,6 +90,7 @@ namespace FireflyIdleFix
             GameEvents.onGameSceneLoadRequested.Remove(scene);
             GameEvents.OnCameraDistanceAdjustedToFitVessel.Remove(fit);
         }
+#endif
 
         private static void MaintainCameraOwnership(AerodynamicsFX __instance)
         {
@@ -131,8 +145,11 @@ namespace FireflyIdleFix
                 var depth = stock.fxDepthCamera;
                 var trailCamera = trail.GetComponent<Camera>();
                 if (!Dedicated(trailCamera, trail) || !Dedicated(depth.depthCamera, depth) ||
-                    trail.gameObject == depth.gameObject || velocityCamera == null ||
-                    depthSceneSwitch == null || depthFitVessel == null)
+                    trail.gameObject == depth.gameObject || velocityCamera == null
+#if !KOE_RETOOLED
+                    || depthSceneSwitch == null || depthFitVessel == null
+#endif
+                    )
                     return new RetiredCameras();
 
                 var velocity = velocityCamera.GetValue(trail) as Camera;
@@ -144,22 +161,37 @@ namespace FireflyIdleFix
                 var snapshot = new RetiredCameras(trail, trailCamera, depth);
 
                 // FXDepthCamera registers these callbacks in Start and has no OnDestroy cleanup.
+#if !KOE_RETOOLED
                 DetachDepthEvents(depth);
+#endif
                 stock.fxCamera = null;
                 stock.fxDepthCamera = null;
                 DestroyCameraObject(depth.depthCamera);
                 DestroyCameraObject(trailCamera);
-                if (velocity != null) DestroyCameraObject(velocity);
+                if (velocity != null)
+                {
+#if KOE_RETOOLED
+                    // RC41 FXCamera.OnDestroy releases its velocity camera and render texture.
+                    DisableCameraObject(velocity);
+#else
+                    DestroyCameraObject(velocity);
+#endif
+                }
                 Debug.Log("[KOE Firefly] Retired stock atmospheric cameras: " + (velocity == null ? 2 : 3));
                 return snapshot;
             }
 
             private static void DestroyCameraObject(Camera camera)
             {
+                DisableCameraObject(camera);
+                UnityEngine.Object.Destroy(camera.gameObject);
+            }
+
+            private static void DisableCameraObject(Camera camera)
+            {
                 camera.enabled = false;
                 camera.targetTexture = null;
                 camera.gameObject.SetActive(false);
-                UnityEngine.Object.Destroy(camera.gameObject);
             }
 
             internal bool Restore(AerodynamicsFX stock)

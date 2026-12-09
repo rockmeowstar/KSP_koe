@@ -41,14 +41,28 @@ public sealed class KoeStockTextureStartup : MonoBehaviour
     IEnumerator Start()
     {
         if (Application.platform != RuntimePlatform.WindowsPlayer ||
-            SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11 ||
-            Versioning.version_major != 1 || Versioning.version_minor != 12 || Versioning.Revision != 5)
+            SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11)
             yield break;
+#if KOE_RETOOLED
+        if (!Koe.Retooled.RetooledRuntime.IsSupported(Versioning.version_major, Versioning.version_minor,
+                Application.unityVersion, AppDomain.CurrentDomain.GetAssemblies()) ||
+            !Koe.Retooled.RetooledRuntime.IsReviewedAssembly(typeof(Versioning).Assembly) ||
+            !Koe.Retooled.RetooledOptions.Enabled("loading"))
+            yield break;
+#else
+        if (Versioning.version_major != 1 || Versioning.version_minor != 12 || Versioning.Revision != 5)
+            yield break;
+#endif
 
         while (FlightGlobals.Bodies == null || FlightGlobals.Bodies.Count == 0)
             yield return null;
+#if KOE_RETOOLED
+        var directory = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(
+            typeof(KoeStockTextureStartup).Assembly.Location)), "PluginData", "Parallax");
+#else
         var directory = Path.Combine(KSPUtil.ApplicationRootPath, "GameData",
                                      "KerbalOverEngineering", "PluginData", "Parallax");
+#endif
         if (!Install("ownership", StockTextureSlotOwnership.Install))
             yield break;
         if (Install("scaled", harmony =>

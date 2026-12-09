@@ -33,6 +33,13 @@ namespace Soe.Menu
 
         public void Awake()
         {
+#if KOE_RETOOLED
+            if (!Koe.Retooled.RetooledRuntime.IsReviewedManagedAssembly(typeof(Versioning).Assembly))
+            {
+                Destroy(this);
+                return;
+            }
+#endif
             if (StartupOptions.Enabled(StartupOptions.FreeIvaRenderers) && FreeIvaSupported(StartupOptions.FreeIvaRenderers))
                 Install("FreeIVA renderer visits", FreeIvaVisits.Install);
             if (StartupOptions.Enabled(StartupOptions.FreeIvaHatches) && FreeIvaSupported(StartupOptions.FreeIvaHatches))

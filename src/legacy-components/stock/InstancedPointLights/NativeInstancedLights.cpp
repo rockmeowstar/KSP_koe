@@ -301,7 +301,53 @@ static bool BlendFactorUsed(ID3D11BlendState* state)
     if(!used)normalizedFactors.fetch_add(1,std::memory_order_relaxed);
     return used;
 }
+#if defined(KOE_RETOOLED_DEPTH)
+static constexpr unsigned depthHookSlots[] = {12, 27, 28, 30, 33, 34, 36, 37, 58, 110, 131};
+static std::array<void*, std::size(depthHookSlots)> depthHookTargets;
+static std::atomic<bool> standaloneDepth{false};
+static std::atomic<bool> uniformAudit{false};
+static std::atomic<uint64_t> uniformUploads[4]{};
+
+static UINT ConstantBytes(ID3D11Resource* resource)
+{
+    if (!resource) return 0;
+    D3D11_RESOURCE_DIMENSION dimension{};
+    resource->GetType(&dimension);
+    if (dimension != D3D11_RESOURCE_DIMENSION_BUFFER) return 0;
+    ComPtr<ID3D11Buffer> buffer;
+    if (FAILED(resource->QueryInterface(IID_PPV_ARGS(&buffer)))) return 0;
+    D3D11_BUFFER_DESC desc{};
+    buffer->GetDesc(&desc);
+    return (desc.BindFlags & D3D11_BIND_CONSTANT_BUFFER) ? desc.ByteWidth : 0;
+}
+
+static void ObserveUniformUpload(ID3D11Resource* resource, UINT subresource, const D3D11_BOX* box)
+{
+    const UINT bytes = ConstantBytes(resource);
+    if (!bytes) return;
+    if (!subresource && !box)
+    {
+        ++uniformUploads[0];
+        uniformUploads[2] += bytes;
+    }
+    else ++uniformUploads[1];
+}
+
+static bool UsesDepthHooks(Context* context)
+{
+    auto** table = *reinterpret_cast<void***>(context);
+    for (size_t i = 0; i < std::size(depthHookSlots); ++i)
+        if (!depthHookTargets[i] || table[depthHookSlots[i]] != depthHookTargets[i])
+            return false;
+    return true;
+}
+#include "NativeDepthScope.h"
+#define KOE_DEPTH_STATE(statement) do { if (!inside) { statement; } } while (false)
+#else
+#define KOE_DEPTH_STATE(statement) do {} while (false)
+#endif
 #include "LightContextHooks.generated.h"
+#undef KOE_DEPTH_STATE
 using CreateVS = HRESULT(STDMETHODCALLTYPE *)(ID3D11Device *, const void *, SIZE_T, ID3D11ClassLinkage *,
                                               ID3D11VertexShader **);
 using CreatePS = HRESULT(STDMETHODCALLTYPE *)(ID3D11Device *, const void *, SIZE_T, ID3D11ClassLinkage *,
@@ -498,6 +544,15 @@ static BufferShadow *FindCaptureConstant(Context *c, ID3D11Resource *resource)
 static HRESULT STDMETHODCALLTYPE Hook_Map(Context *c, ID3D11Resource *resource, UINT sub, D3D11_MAP type, UINT flags,
                                           D3D11_MAPPED_SUBRESOURCE *mapped)
 {
+#if defined(KOE_RETOOLED_DEPTH)
+    if (uniformAudit.load(std::memory_order_relaxed))
+    {
+        const auto result = original_Map(c, resource, sub, type, flags, mapped);
+        if (SUCCEEDED(result) && type != D3D11_MAP_READ && ConstantBytes(resource))
+            ++uniformUploads[3];
+        return result;
+    }
+#endif
     const bool fast = UseFastMapCapture();
     BufferShadow *shadow = nullptr;
     bool eligible = false;
@@ -591,6 +646,14 @@ static bool UpdateShadow(Context *c, ID3D11Resource *resource, UINT sub, const D
 static void STDMETHODCALLTYPE Hook_UpdateSubresource(Context *c, ID3D11Resource *resource, UINT sub,
                                                      const D3D11_BOX *box, const void *data, UINT row, UINT depth)
 {
+#if defined(KOE_RETOOLED_DEPTH)
+    if (uniformAudit.load(std::memory_order_relaxed))
+    {
+        ObserveUniformUpload(resource, sub, box);
+        original_UpdateSubresource(c, resource, sub, box, data, row, depth);
+        return;
+    }
+#endif
     if (!UpdateShadow(c, resource, sub, box, data, false) && !inside)
     {
         Barrier(c);
@@ -602,6 +665,14 @@ static void STDMETHODCALLTYPE Hook_UpdateSubresource1(Context *c, ID3D11Resource
                                                       const D3D11_BOX *box, const void *data, UINT row, UINT depth,
                                                       UINT flags)
 {
+#if defined(KOE_RETOOLED_DEPTH)
+    if (uniformAudit.load(std::memory_order_relaxed))
+    {
+        ObserveUniformUpload(resource, sub, box);
+        original_UpdateSubresource1(c, resource, sub, box, data, row, depth, flags);
+        return;
+    }
+#endif
     if (!UpdateShadow(c, resource, sub, box, data, (flags & D3D11_COPY_DISCARD) != 0) && !inside)
     {
         Barrier(c);
@@ -974,6 +1045,21 @@ static void STDMETHODCALLTYPE Hook_DrawIndexed(Context *c, UINT count, UINT star
         original_DrawIndexed(c, count, start, base);
         return;
     }
+#if defined(KOE_RETOOLED_DEPTH)
+    if (standaloneDepth.load(std::memory_order_relaxed))
+    {
+        if (FireflyDepth::CanOmit(c))
+            ++FireflyDepth::omitted;
+        else
+            original_DrawIndexed(c, count, start, base);
+        return;
+    }
+    if (FireflyDepth::CanOmit(c) && !pending.load(std::memory_order_relaxed))
+    {
+        ++FireflyDepth::omitted;
+        return;
+    }
+#endif
     draws++;
     if (!mode.load() || !sceneAllowed.load() || c->GetType() != D3D11_DEVICE_CONTEXT_IMMEDIATE)
     {
@@ -1259,14 +1345,26 @@ extern "C" __declspec(dllexport) const char *GetInstancedLightsFailedHook()
 extern "C" __declspec(dllexport) int InitializeInstancedLights(const wchar_t *folder, int requestedMode)
 {
     if (initialized.load())
+#if defined(KOE_RETOOLED_DEPTH)
+        return requestedMode == 0 && !uniformAudit.load() ? 0 : -1;
+#else
         return -1;
+#endif
     Guard guard;
     if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0)
         return -2;
-    for (auto &spec : shaderSpecs)
-        if (!ReadShader(std::filesystem::path(folder) / spec.vsFile, spec.vs, spec.candidateVSHash) ||
-            !ReadShader(std::filesystem::path(folder) / spec.psFile, spec.ps, spec.candidatePSHash))
-            return -3;
+#if defined(KOE_RETOOLED_DEPTH)
+    const bool depthOnly = requestedMode == 0;
+    const bool uniformOnly = requestedMode == 3;
+#else
+    const bool depthOnly = false;
+    const bool uniformOnly = false;
+#endif
+    if (!depthOnly && !uniformOnly)
+        for (auto &spec : shaderSpecs)
+            if (!ReadShader(std::filesystem::path(folder) / spec.vsFile, spec.vs, spec.candidateVSHash) ||
+                !ReadShader(std::filesystem::path(folder) / spec.psFile, spec.ps, spec.candidatePSHash))
+                return -3;
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> base;
     ComPtr<Context> context;
@@ -1289,11 +1387,20 @@ extern "C" __declspec(dllexport) int InitializeInstancedLights(const wchar_t *fo
         installed.push_back(target);
         return true;
     };
-    bool ok = add(dv[12], reinterpret_cast<void *>(HookCreateVS), reinterpret_cast<void **>(&originalCreateVS)) &&
-              add(dv[15], reinterpret_cast<void *>(HookCreatePS), reinterpret_cast<void **>(&originalCreatePS));
+    bool ok = depthOnly || uniformOnly ||
+        (add(dv[12], reinterpret_cast<void *>(HookCreateVS), reinterpret_cast<void **>(&originalCreateVS)) &&
+         add(dv[15], reinterpret_cast<void *>(HookCreatePS), reinterpret_cast<void **>(&originalCreatePS)));
     for (auto &spec : contextHookSpecs)
         if (ok)
         {
+#if defined(KOE_RETOOLED_DEPTH)
+            if (uniformOnly && spec.slot != 14 && spec.slot != 48 && spec.slot != 116)
+                continue;
+            auto slot = std::find(std::begin(depthHookSlots), std::end(depthHookSlots), spec.slot);
+            if (depthOnly && slot == std::end(depthHookSlots)) continue;
+            if (slot != std::end(depthHookSlots))
+                depthHookTargets[slot - std::begin(depthHookSlots)] = vt[spec.slot];
+#endif
             ok = add(vt[spec.slot], spec.replacement, spec.original);
             if (!ok)
                 failedHook = spec.name;
@@ -1316,9 +1423,21 @@ extern "C" __declspec(dllexport) int InitializeInstancedLights(const wchar_t *fo
         }
         return -7;
     }
-    mode = requestedMode;
+    mode = uniformOnly ? 0 : requestedMode;
+#if defined(KOE_RETOOLED_DEPTH)
+    standaloneDepth.store(depthOnly, std::memory_order_relaxed);
+    uniformAudit.store(uniformOnly);
+#endif
     initialized = true;
     return 0;
 }
+#if defined(KOE_RETOOLED_DEPTH)
+extern "C" __declspec(dllexport) void ReadRetooledUniformUploads(uint64_t* output, int count)
+{
+    if (!output || count != 4) return;
+    for (int index = 0; index < count; ++index)
+        output[index] = uniformUploads[index].load(std::memory_order_relaxed);
+}
+#endif
 // AI-generated comment: Hooks, source identities and COM objects live until process exit. No global
 // MinHook shutdown, DLL unload or source light suppression is performed.

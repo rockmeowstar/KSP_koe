@@ -27,6 +27,10 @@ struct Runtime
     ComPtr<ID3D11Device> base;
     ComPtr<ID3D11Device2> device;
     ComPtr<ID3D11DeviceContext2> context;
+#if defined(KOE_RETOOLED_TEXTURE_CACHE)
+    ComPtr<ID3D11Multithread> contextProtection;
+    bool protectionWasEnabled = false;
+#endif
     std::shared_ptr<TiledTextureReadGuard> registry;
     std::unique_ptr<TiledTextureEviction> eviction;
     OrbitTextureRetirement orbitRetirement;
@@ -96,6 +100,23 @@ struct Runtime
     {
         if (bootPhase && !bootPhase->Seal()) return E_PENDING;
         if (!bootStage && coldPhase && !coldPhase->Seal()) return E_PENDING;
+#if defined(KOE_RETOOLED_TEXTURE_CACHE)
+        std::vector<ComPtr<ID3D11Resource>> workers;
+        {
+            std::lock_guard lock(workerLock);
+            workers.swap(coldWorkers);
+        }
+        for (const auto& resource : workers)
+        {
+            const auto result = registry->PrepareResource(resource.Get());
+            if (FAILED(result))
+            {
+                std::lock_guard lock(workerLock);
+                coldWorkers.swap(workers);
+                return result;
+            }
+        }
+#else
         std::lock_guard lock(workerLock);
         for (const auto& resource : coldWorkers)
         {
@@ -103,6 +124,7 @@ struct Runtime
             if (FAILED(status)) return status;
         }
         coldWorkers.clear();
+#endif
         return S_OK;
     }
 
@@ -117,6 +139,12 @@ struct Runtime
 
     HRESULT Install()
     {
+#if defined(KOE_RETOOLED_TEXTURE_CACHE)
+        const auto query = context.As(&contextProtection);
+        if (FAILED(query)) return query;
+        protectionWasEnabled = contextProtection->SetMultithreadProtected(TRUE) != FALSE;
+        if (!contextProtection->GetMultithreadProtected()) return E_ACCESSDENIED;
+#endif
         registry = std::make_shared<TiledTextureReadGuard>(context.Get());
         eviction = std::make_unique<TiledTextureEviction>(*registry, device.Get());
         context->Flush();
@@ -306,6 +334,9 @@ struct Runtime
         {
             creation.reset();
             reads.reset();
+#if defined(KOE_RETOOLED_TEXTURE_CACHE)
+            if (contextProtection) contextProtection->SetMultithreadProtected(protectionWasEnabled);
+#endif
             status = E_FAIL;
         }
     }
@@ -377,6 +408,9 @@ void __stdcall RenderEvent(int operation)
             const auto trimmed = value->Trim();
             if (operation == 2 && trimmed == S_OK)
                 value->driverTrimStatus = value->TrimDriver(value->driverTrimBeforeMiB, value->driverTrimAfterMiB);
+#if defined(KOE_RETOOLED_TEXTURE_CACHE)
+            if (SUCCEEDED(trimmed)) value->registry->EnableViewCache();
+#endif
             value->snapshotMillis = static_cast<UINT>(GetTickCount64() - start);
             value->trimStatus = trimmed;
         }
@@ -564,6 +598,9 @@ extern "C" __declspec(dllexport) HRESULT __cdecl SoeReadStockTextureCache(LONG* 
     if (count >= 27)
         statistics[26] = installed == S_OK && value->bootCatalog ? value->reads->BlockedThreadUses() : 0;
     if (count >= 28) statistics[27] = value->archive->DirectRestores();
+#if defined(KOE_RETOOLED_TEXTURE_CACHE)
+    if (count >= 29) statistics[28] = installed == S_OK && value->protectionWasEnabled;
+#endif
     return S_OK;
 }
 

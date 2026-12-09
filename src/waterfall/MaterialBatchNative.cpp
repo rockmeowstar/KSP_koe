@@ -3,11 +3,13 @@
 #include <cstring>
 
 namespace {
+#if !defined(KOE_RETOOLED)
 constexpr std::uintptr_t SetFloatOffset = 0x7c5a70;
 constexpr unsigned char VerifiedPrologue[] = {
     0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74,
     0x24, 0x10, 0x57, 0x48, 0x83, 0xec, 0x40
 };
+#endif
 
 struct Write {
     void* material;
@@ -20,6 +22,19 @@ using SetFloat = void(*)(void*, int, float);
 SetFloat setFloat = nullptr;
 }
 
+#if defined(KOE_RETOOLED)
+extern "C" __declspec(dllexport) int BindWaterfallMaterialBatch(void* managedMethod) {
+    setFloat = nullptr;
+    if (managedMethod == nullptr) return 0;
+    const auto mono = GetModuleHandleW(L"mono-2.0-bdwgc.dll");
+    if (mono == nullptr) return 0;
+    using LookupInternalCall = void*(*)(void*);
+    const auto lookup = reinterpret_cast<LookupInternalCall>(GetProcAddress(mono, "mono_lookup_internal_call"));
+    if (lookup == nullptr) return 0;
+    setFloat = reinterpret_cast<SetFloat>(lookup(managedMethod));
+    return setFloat != nullptr;
+}
+#else
 extern "C" __declspec(dllexport) int BindWaterfallMaterialBatch() {
     setFloat = nullptr;
     const auto module = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(L"UnityPlayer.dll"));
@@ -29,6 +44,7 @@ extern "C" __declspec(dllexport) int BindWaterfallMaterialBatch() {
     setFloat = reinterpret_cast<SetFloat>(module + SetFloatOffset);
     return 1;
 }
+#endif
 
 extern "C" __declspec(dllexport) int WriteWaterfallMaterialBatch(const Write* writes, int count) {
     if (setFloat == nullptr || writes == nullptr || count <= 0) return 0;
