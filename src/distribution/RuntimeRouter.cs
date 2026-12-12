@@ -4,7 +4,7 @@ using System.IO;
 using System.Reflection;
 using UnityEngine;
 
-[assembly: KSPAssembly("KOE.RuntimeRouter", 0, 17, 5)]
+[assembly: KSPAssembly("KOE.RuntimeRouter", 0, 17, 6)]
 
 namespace Koe.Distribution
 {

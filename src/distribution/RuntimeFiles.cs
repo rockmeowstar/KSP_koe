@@ -80,8 +80,9 @@ namespace Koe.Distribution
 
         static bool IsStockAsset(string path)
         {
-            return path.StartsWith("PluginData/Parallax/", StringComparison.Ordinal) &&
-                path.EndsWith(".bin", StringComparison.OrdinalIgnoreCase);
+            return (path.StartsWith("PluginData/Parallax/", StringComparison.Ordinal) &&
+                    path.EndsWith(".bin", StringComparison.OrdinalIgnoreCase)) ||
+                string.Equals(path, "PluginData/RingTiles/KOE.SharedTextureTiles.dll.bin", StringComparison.Ordinal);
         }
 
         static List<Entry> ReadIndex(string index, string target)

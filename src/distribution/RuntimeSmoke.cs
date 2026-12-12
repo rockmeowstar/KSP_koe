@@ -15,5 +15,8 @@ if (!active.Any(entry => entry.assembly.GetName().Name == required))
 if (AppDomain.CurrentDomain.GetAssemblies().Any(assembly => !assembly.IsDynamic &&
     assembly.Location.StartsWith(otherPath, StringComparison.OrdinalIgnoreCase)))
     throw new InvalidOperationException("The other KOE runtime was loaded.");
+if (retail && !System.IO.File.Exists(System.IO.Path.Combine(KSPUtil.ApplicationRootPath, "GameData",
+    "KerbalOverEngineering", "PluginData", "RingTiles", "KOE.SharedTextureTiles.dll.bin")))
+    throw new InvalidOperationException("The stock cloud and ring tile module was not published.");
 return new { game = Versioning.GetVersionStringWithPrerelease(), unity = Application.unityVersion,
     lane = expected, plugins = active.Select(entry => entry.assembly.GetName().Name).OrderBy(name => name).ToArray() };
