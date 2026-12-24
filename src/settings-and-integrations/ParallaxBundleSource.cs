@@ -79,7 +79,7 @@ internal sealed class ParallaxBundleSource
         return count;
     }
 
-    internal void Verify()
+    internal void Verify(bool verifyEdits)
     {
         using (var input = File.OpenRead(Path))
         using (var sha = SHA256.Create())
@@ -88,6 +88,7 @@ internal sealed class ParallaxBundleSource
             ReadAt(input, 0, prefix, prefix.Length);
             if (input.Length != size || !Matches(sha.ComputeHash(prefix), prefixHash))
                 throw new InvalidDataException("Parallax bundle layout differs: " + Path);
+            if (!verifyEdits) return;
             var buffers = new BlockBuffers();
             foreach (var block in blocks)
             {

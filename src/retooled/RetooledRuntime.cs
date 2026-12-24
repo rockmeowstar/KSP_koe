@@ -13,6 +13,7 @@ namespace Koe.Retooled
             new Guid("9e7f7a5c-1656-4821-af82-5f418479932b");
         private static readonly Guid ReviewedStableAssembly =
             new Guid("b3526633-53e4-4240-8a13-33f4a5b2bca7");
+        private const string StableUnixIdentity = "KOE.Retooled.VerifiedUnixAssembly.1.13.0.11134";
 
         internal static bool IsStableAssembly(Assembly assembly)
         {
@@ -26,15 +27,20 @@ namespace Koe.Retooled
         {
             if (IsStableAssembly(assembly)) return true;
             if (Environment.OSVersion.Platform == PlatformID.Win32NT) return false;
+            var domain = AppDomain.CurrentDomain;
+            if (ReferenceEquals(domain.GetData(StableUnixIdentity), assembly)) return true;
             try
             {
                 using (var file = File.OpenRead(assembly.Location))
                 using (var sha = SHA256.Create())
                 {
                     string hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
-                    return hash == "036A5098D953CB918EFBD4D54A7C3320FA7803F13EFC9EF4AB20DE6DC290B751" ||
-                           hash == "7A233CEB8243A59495D5F48D5DFCCE2B2853919DA59C929542A9102CA7A5844E" ||
-                           hash == "7D9609B92558896324BA985E21DA3C4EB0FFB7E4F1DE3E9215E2C0B4134C7A21";
+                    if (hash != "036A5098D953CB918EFBD4D54A7C3320FA7803F13EFC9EF4AB20DE6DC290B751" &&
+                        hash != "7A233CEB8243A59495D5F48D5DFCCE2B2853919DA59C929542A9102CA7A5844E" &&
+                        hash != "7D9609B92558896324BA985E21DA3C4EB0FFB7E4F1DE3E9215E2C0B4134C7A21")
+                        return false;
+                    domain.SetData(StableUnixIdentity, assembly);
+                    return true;
                 }
             }
             catch (IOException) { return false; }
@@ -50,7 +56,11 @@ namespace Koe.Retooled
         {
             Guid build = assembly.ManifestModule.ModuleVersionId;
             if (build != ReviewedRc41Assembly && build != ReviewedRc38Assembly && build != ReviewedStableAssembly)
-                return false;
+            {
+                if (!IsStableDistribution(assembly)) return false;
+                // The profile still verifies each source bundle and exact texture range.
+                build = ReviewedStableAssembly;
+            }
 
             string path = Path.Combine(directory, "runtime-mvid.txt");
             try

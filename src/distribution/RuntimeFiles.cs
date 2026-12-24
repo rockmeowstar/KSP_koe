@@ -37,10 +37,34 @@ namespace Koe.Distribution
                 case "Plugins/SOE.KoeCandidate.Rendering.ShaderConstantUpdates.dll":
                 case "Plugins/SOE.KoeCandidate.Rendering.ShadowDrawBatching.dll":
                 case "Plugins/SOE.KoeCandidate.Stock.NativeTextureEncoder.dll":
+                case "Plugins/StockTextureCacheBootstrap.dll":
+                case "Plugins/KOE.ScattererNativeMotionMode.dll":
                 case "Plugins/KOE.Retooled.PointLights.dll":
                 case "Plugins/KOE.Retooled.Shadow.dll":
                     return false;
                 default: return true;
+            }
+        }
+
+        internal static bool StagesFile(RuntimeHost host, string relative)
+        {
+            if (!IsUnix(host)) return true;
+            if (!AllowsPlugin(host, relative)) return false;
+            switch (relative)
+            {
+                case "PluginData/SoeTextureCacheD3D11.dll":
+                case "PluginData/StockD3D11/SoeTextureCacheD3D11.dll":
+                case "PluginData/Payloads/KoeRetooledD3D11.koedata":
+                case "PluginData/Payloads/KoeRetooledShadows.koedata":
+                case "PluginData/Payloads/SoeVertexBindings.dll":
+                case "PluginData/Payloads/WaterfallMaterialBatch.bin":
+                case "PluginData/Payloads/WaterfallMaterialBatch.Unity6.koedata":
+                case "PluginData/RingTiles/KOE.SharedTextureTiles.dll.bin":
+                case "PluginData/VisualBugfixes/SoeVisualBugfixes.bin":
+                case "PluginData/VisualBugfixes/SoeVisualBugfixes.koepayload":
+                    return false;
+                default:
+                    return true;
             }
         }
     }
@@ -116,7 +140,8 @@ namespace Koe.Distribution
             string target = Path.Combine(laneRoot, digest.Substring(0, 16));
             bool switching = !File.Exists(active) || File.ReadAllText(active).Trim() != digest;
             var entries = ReadIndex(index, target);
-            if (!Directory.Exists(target))
+            entries.RemoveAll(entry => !RuntimePlatformPolicy.StagesFile(host, entry.Relative));
+            bool installed = !Directory.Exists(target) &&
                 Install(source, mod, laneRoot, target, active, index, entries);
 
             string cachedIndex = Path.Combine(target, Index);
@@ -138,7 +163,7 @@ namespace Koe.Distribution
                     (repairIndex || plugin || (stock && IsStockAsset(entry.Relative)) ||
                      (potatoBudget && entry.Relative == PotatoTextureCatalog));
                 string path = Inside(target, entry.Relative);
-                if (verify ? !Matches(path, entry.Digest) : !File.Exists(path))
+                if ((!installed || repairIndex) && (verify ? !Matches(path, entry.Digest) : !File.Exists(path)))
                     CopyVerified(Inside(source, entry.Relative + ".koefile"), path, entry.Digest);
                 // Potato profiles disable shadow rendering. Avoid starting the shadow batcher's extra D3D11 device.
                 if (plugin && RuntimePlatformPolicy.AllowsPlugin(host, entry.Relative) && !(potatoBudget &&
@@ -346,7 +371,7 @@ namespace Koe.Distribution
             return entries;
         }
 
-        static void Install(string source, string mod, string laneRoot, string target, string active,
+        static bool Install(string source, string mod, string laneRoot, string target, string active,
             string index, List<Entry> entries)
         {
             Directory.CreateDirectory(laneRoot);
@@ -365,10 +390,15 @@ namespace Koe.Distribution
                 }
                 CarryOptions(mod, laneRoot, staging, active);
                 File.Copy(index, Path.Combine(staging, Index));
-                try { Directory.Move(staging, target); }
+                try
+                {
+                    Directory.Move(staging, target);
+                    return true;
+                }
                 catch (IOException)
                 {
                     if (!Directory.Exists(target)) throw;
+                    return false;
                 }
             }
             finally

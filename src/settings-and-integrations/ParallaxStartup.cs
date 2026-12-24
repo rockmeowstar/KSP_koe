@@ -18,9 +18,9 @@ namespace Soe.Menu
             {
                 if (unavailableReason != null) return unavailableReason;
                 if (!File.Exists(PayloadPath)) return "Requires the KOE Parallax integration.";
-                if (Application.platform != RuntimePlatform.WindowsPlayer || IntPtr.Size != 8 ||
-                    SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11)
-                    return "Requires Windows x64 with Direct3D 11.";
+                if (IntPtr.Size != 8 ||
+                    !DesktopGraphics.SupportsTextureUploads(Application.platform, SystemInfo.graphicsDeviceType))
+                    return "Requires a supported 64-bit desktop graphics backend.";
                 if (Versioning.version_major != 1 || Versioning.version_minor != 12 || Versioning.Revision != 5)
                     return "Requires KSP 1.12.5.";
                 return StartupOptions.AssemblyInstalled("ParallaxContinued") &&

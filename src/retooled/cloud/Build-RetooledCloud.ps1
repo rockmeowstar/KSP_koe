@@ -20,7 +20,7 @@ $references += '/reference:' + $Harmony
 
 $integration = Join-Path $repository 'src/settings-and-integrations'
 $sources = @(
-    'CloudAlphaNames', 'CloudCompressedBacking', 'CloudCurveBake', 'CloudDdsMappedStream', 'CloudDdsUpload',
+    'CloudAlphaNames', 'CloudCompressedBacking', 'CloudPayloadBytes', 'CloudCurveBake', 'CloudDdsMappedStream', 'CloudDdsUpload', 'DesktopGraphics',
     'CloudDensityCurveLength', 'CloudRenderTextureBacking', 'CloudTargetLifetime', 'DeferredSsrFix',
     'EveCurveKernel', 'MethodContract', 'ScattererMotionKernel', 'ScattererMotionMatrices'
 ) | ForEach-Object { Join-Path $integration "$_.cs" }

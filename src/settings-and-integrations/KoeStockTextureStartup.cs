@@ -40,13 +40,13 @@ public sealed class KoeStockTextureStartup : MonoBehaviour
 
     IEnumerator Start()
     {
-        if (Application.platform != RuntimePlatform.WindowsPlayer ||
-            SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11)
+        if (!DesktopGraphics.SupportsTextureUploads(Application.platform, SystemInfo.graphicsDeviceType))
             yield break;
 #if KOE_RETOOLED
         if (!Koe.Retooled.RetooledRuntime.IsSupported(Versioning.version_major, Versioning.version_minor,
                 Application.unityVersion, AppDomain.CurrentDomain.GetAssemblies()) ||
-            !Koe.Retooled.RetooledRuntime.IsReviewedAssembly(typeof(Versioning).Assembly) ||
+            !(Koe.Retooled.RetooledRuntime.IsReviewedAssembly(typeof(Versioning).Assembly) ||
+              Koe.Retooled.RetooledRuntime.IsStableDistribution(typeof(Versioning).Assembly)) ||
             !Koe.Retooled.RetooledOptions.Enabled("loading"))
             yield break;
 #else

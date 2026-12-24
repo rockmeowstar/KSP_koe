@@ -14,13 +14,15 @@ $repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../..')).P
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $references = @(
     'mscorlib.dll', 'System.dll', 'System.Core.dll', 'netstandard.dll', 'Assembly-CSharp.dll',
-    'UnityEngine.CoreModule.dll', 'UnityEngine.MathematicsModule.dll', 'UnityEngine.ParticleSystemModule.dll'
+    'UnityEngine.CoreModule.dll', 'UnityEngine.MathematicsModule.dll', 'UnityEngine.ParticleSystemModule.dll',
+    'UnityEngine.AssetBundleModule.dll'
 ) | ForEach-Object { '/reference:' + (Join-Path $Managed $_) }
 $references += @($Firefly, $FireflyAPI, $Harmony) | ForEach-Object {
     '/reference:' + (Resolve-Path -LiteralPath $_).Path
 }
 
-$sources = @('FireflyIdleFix', 'FireflyBoundsMeshes', 'EnvelopeCommands', 'GlobalCommandCache', 'StockTrailGate', 'NativeDepth') |
+$sources = @('FireflyIdleFix', 'FireflyBoundsMeshes', 'EnvelopeCommands', 'GlobalCommandCache', 'StockTrailGate',
+    'NativeDepth', 'DepthLighting', 'TufxDepthShader') |
     ForEach-Object { Join-Path $repository "src/firefly/$_.cs" }
 $sources += Join-Path $PSScriptRoot 'FireflyIntegration.cs'
 $sources += Join-Path $PSScriptRoot '../RetooledOptions.cs'

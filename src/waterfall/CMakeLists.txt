@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(KoeWaterfallBatch LANGUAGES CXX)
+
+add_library(KoeWaterfallBatch SHARED MaterialBatchNative.cpp)
+target_compile_features(KoeWaterfallBatch PRIVATE cxx_std_17)
+target_compile_definitions(KoeWaterfallBatch PRIVATE KOE_RETOOLED)
+set_target_properties(KoeWaterfallBatch PROPERTIES CXX_VISIBILITY_PRESET hidden)
+target_link_libraries(KoeWaterfallBatch PRIVATE ${CMAKE_DL_LIBS})

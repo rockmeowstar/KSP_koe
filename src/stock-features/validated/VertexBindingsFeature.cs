@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using Koe.Rendering;
 using UnityEngine;
 
 public static class VertexBindingsFeature
@@ -9,10 +10,19 @@ public static class VertexBindingsFeature
     delegate int Toggle(int value);
     delegate void Proof(int value);
     delegate long Count();
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate int LinuxToggle(int value);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate int LinuxReady();
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate void LinuxCounters([Out, MarshalAs(UnmanagedType.LPArray, SizeConst = 3)] long[] values);
     static Toggle enable;
     static Proof validate;
     static Count applications, comparisons, mismatches;
     static string proof;
+    static LinuxToggle linuxEnable;
+    static LinuxCounters linuxRead;
+    static UnixNativeLibrary linuxModule;
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern IntPtr LoadLibrary(string path);
@@ -21,9 +31,12 @@ public static class VertexBindingsFeature
 
     public static string Install()
     {
+        if (Application.platform == RuntimePlatform.LinuxPlayer &&
+            SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Vulkan)
+            return InstallLinux();
         if (Application.platform != RuntimePlatform.WindowsPlayer || IntPtr.Size != 8 ||
             SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Direct3D11)
-            return "Requires D3D11 x64";
+            return "Requires Windows x64 D3D11 or the KOE Linux Vulkan layer";
         var folder = Path.GetDirectoryName(typeof(VertexBindingsFeature).Assembly.Location);
         var module = LoadLibrary(Path.Combine(folder, "SoeVertexBindings.dll"));
         if (module == IntPtr.Zero) return "Vertex binding module could not load";
@@ -37,16 +50,65 @@ public static class VertexBindingsFeature
         return result == 0 ? "Installed" : "Vertex binding setup returned " + result;
     }
 
-    public static string Backend() { return "Redundant read-only D3D11 vertex bindings with context invalidation"; }
-    public static long Applications() { return applications(); }
-    public static long[] ReadCounters() { return new long[4]; }
+    static string InstallLinux()
+    {
+        if (linuxEnable != null) return "Installed";
+        string path = Environment.GetEnvironmentVariable("KOE_VK_BINDINGS_LAYER");
+        if (string.IsNullOrEmpty(path) || !Path.IsPathRooted(path))
+            return "Launch with the KOE Vulkan layer to enable vertex binding reuse";
+        UnixNativeLibrary module = null;
+        try
+        {
+            module = UnixNativeLibrary.OpenLoaded(path, false);
+            if (module == null) return "The Vulkan loader has not activated the KOE layer";
+            var ready = module.Export<LinuxReady>("KoeVertexBindingDevices");
+            if (ready() == 0) return "The Vulkan layer has no compatible command stream";
+            var read = module.Export<LinuxCounters>("KoeReadVertexBindings");
+            linuxEnable = module.Export<LinuxToggle>("KoeEnableVertexBindings");
+            linuxRead = read;
+            linuxModule = module;
+            return "Installed";
+        }
+        catch (DllNotFoundException error) { return error.Message; }
+        catch (EntryPointNotFoundException error) { return error.Message; }
+        finally
+        {
+            if (linuxModule == null && module != null) module.Dispose();
+        }
+    }
+
+    public static string Backend()
+    {
+        return linuxEnable == null ? "D3D11 vertex bindings with context invalidation" :
+            "Vulkan vertex bindings scoped to command-buffer recording";
+    }
+
+    public static long Applications()
+    {
+        if (linuxRead == null) return applications == null ? 0 : applications();
+        var values = ReadCounters();
+        return values[0] - values[2];
+    }
+
+    public static long[] ReadCounters()
+    {
+        var values = new long[3];
+        if (linuxRead != null) linuxRead(values);
+        return values;
+    }
+
     public static void SetEnabled(bool value)
     {
-        int status = enable(value ? 1 : 0);
+        int status = linuxEnable != null ? linuxEnable(value ? 1 : 0) : enable(value ? 1 : 0);
         if (status != 0) throw new InvalidOperationException("Vertex binding activation failed: " + status);
     }
 
-    public static void StartCapture(string path) { proof = path; validate(1); }
+    public static void StartCapture(string path)
+    {
+        if (validate == null) throw new NotSupportedException("D3D11 live state capture requires the D3D11 adapter.");
+        proof = path;
+        validate(1);
+    }
 
     public static void StopCapture()
     {
@@ -63,4 +125,5 @@ public static class VertexBindingsFeature
         if (entry == IntPtr.Zero) throw new EntryPointNotFoundException(name);
         return Marshal.GetDelegateForFunctionPointer(entry, typeof(T)) as T;
     }
+
 }

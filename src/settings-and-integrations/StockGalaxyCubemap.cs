@@ -68,6 +68,10 @@ internal static class StockGalaxyCubemap
             var format = IdentifyStockFaces(skybox, out faceFormat);
             if (format == GraphicsFormat.None)
                 return false;
+            if (Application.platform != RuntimePlatform.WindowsPlayer &&
+                (!SystemInfo.SupportsTextureFormat(faceFormat) ||
+                 !SystemInfo.IsFormatSupported(format, FormatUsage.Sample)))
+                return false;
 #if KOE_RETOOLED_STABLE_SKYBOX
             pack = ExperimentalPack ?? (faceFormat == TextureFormat.BC6H ? PreparedHdrPack : PreparedPack);
             if (String.IsNullOrEmpty(pack)) return false;

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
@@ -65,8 +64,8 @@ namespace Soe.Menu
                 int count;
                 view.Position = 128;
                 var pointer = view.Take(bytes, out count);
-                return count == bytes && Compare((IntPtr)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(pixels),
-                    pointer, new UIntPtr((uint)count)) == 0;
+                return count == bytes && CloudPayloadBytes.Equal((byte*)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(pixels),
+                    (byte*)pointer, count, Environment.OSVersion.Platform == PlatformID.Win32NT);
             }
         }
 
@@ -107,7 +106,5 @@ namespace Soe.Menu
 
         public void Dispose() { file.Dispose(); }
 
-        [DllImport("msvcrt.dll", EntryPoint = "memcmp", CallingConvention = CallingConvention.Cdecl)]
-        private static extern int Compare(IntPtr first, IntPtr second, UIntPtr count);
     }
 }

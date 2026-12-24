@@ -47,6 +47,7 @@ $managed = (Join-Path $RetooledGame 'KSP_x64_Data/Managed')
 $refs = @('mscorlib.dll','netstandard.dll','Assembly-CSharp.dll','UnityEngine.CoreModule.dll','System.dll','System.Core.dll','UnityEngine.UI.dll') | ForEach-Object { "/r:$managed/$_" }
 $refs += Get-ChildItem -LiteralPath $managed -Filter 'UnityEngine.*Module.dll' | Where-Object Name -ne 'UnityEngine.CoreModule.dll' | ForEach-Object { "/r:$($_.FullName)" }
 $sources = @('OptionsWindow.cs', 'StartupOptions.cs', 'OptimizationSettings.cs', 'MultiCorePhysics.cs', 'RadiantVisibilityGraph.cs', 'AeroPowerCache.cs',
+        'DesktopGraphics.cs',
         'ShockConvectionCache.cs', 'RealPriorityFuel.cs', 'CollisionBodyCache.cs', 'FarMeshTransform.cs', 'FarStressCheck.cs',
         'FarCrossFlow.cs', 'FarVoxelPublication.cs', 'FarDebugVoxel.cs', 'FarVoxelEdges.cs') | ForEach-Object { "$work/src/settings-and-integrations/$_" }
 $sources += @("$work/src/retooled/RetooledRuntime.cs","$work/src/retooled/RetooledOptions.cs")

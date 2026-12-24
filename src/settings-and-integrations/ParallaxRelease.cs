@@ -46,14 +46,16 @@ public sealed class SoeParallaxRelease : MonoBehaviour
         var gameData = Path.GetFullPath(Path.Combine(KSPUtil.ApplicationRootPath, "GameData"));
         var warnings = new List<string>();
         var profile = directory;
-        var input = ReadBundles(profile, gameData, warnings);
+        // Unix reads verified texture ranges directly. The edit block checks belong to the bundle rewrite.
+        bool verifyEdits = Application.platform == RuntimePlatform.WindowsPlayer;
+        var input = ReadBundles(profile, gameData, warnings, verifyEdits);
         var alternates = Path.Combine(directory, "Profiles");
         if (warnings.Count != 0 && Directory.Exists(alternates))
         {
             foreach (var alternate in Directory.GetDirectories(alternates).OrderBy(path => path, StringComparer.Ordinal))
             {
                 var errors = new List<string>();
-                var candidate = ReadBundles(alternate, gameData, errors);
+                var candidate = ReadBundles(alternate, gameData, errors, verifyEdits);
                 if (candidate.Length != input.Length || errors.Count != 0 ||
                     !File.Exists(Path.Combine(alternate, "mip-ranges.tsv")) ||
                     !File.Exists(Path.Combine(alternate, "distant-mips.tsv"))) continue;
@@ -83,7 +85,7 @@ public sealed class SoeParallaxRelease : MonoBehaviour
             (renderOnlyBundles && verified != 0 ? "render-only cache requested" : "original archives"));
         if (renderOnlyBundles && verified != 0)
 #else
-        if (input.Any(source => source != null))
+        if (Application.platform == RuntimePlatform.WindowsPlayer && input.Any(source => source != null))
 #endif
             InstallBundleRoute(directory, input);
 
@@ -100,7 +102,7 @@ public sealed class SoeParallaxRelease : MonoBehaviour
             Debug.LogWarning("[SOE Parallax] Toolbar integration unavailable: " + error.Message);
         }
         ParallaxSettings.Directory = directory;
-        var data = Application.dataPath;
+        var data = StockScaledTextureDefinition.DataRoot;
         var host = new GameObject("SOE Parallax");
         DontDestroyOnLoad(host);
         var release = host.AddComponent<SoeParallaxRelease>();
@@ -145,7 +147,7 @@ public sealed class SoeParallaxRelease : MonoBehaviour
         Debug.Log("[SOE Parallax] Texture and scatter memory enabled");
     }
 
-    static ParallaxBundleSource[] ReadBundles(string directory, string gameData, List<string> warnings)
+    static ParallaxBundleSource[] ReadBundles(string directory, string gameData, List<string> warnings, bool verifyEdits)
     {
         var paths = ReadIndex(directory, "bundles.tsv") ?? new string[0];
         var input = new ParallaxBundleSource[paths.Length];
@@ -162,7 +164,7 @@ public sealed class SoeParallaxRelease : MonoBehaviour
                 const string recipeExtension = ".bin";
 #endif
                 var source = new ParallaxBundleSource(path, Path.Combine(directory, "bundle-" + i + recipeExtension));
-                source.Verify();
+                source.Verify(verifyEdits);
                 input[i] = source;
             }
             catch (Exception error)

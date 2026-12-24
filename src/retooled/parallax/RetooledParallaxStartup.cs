@@ -19,8 +19,8 @@ namespace Koe.Retooled
         private static void StartProfile()
         {
             var assemblies = AppDomain.CurrentDomain.GetAssemblies();
-            if (Application.platform != RuntimePlatform.WindowsPlayer || IntPtr.Size != 8 ||
-                SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11 ||
+            if (IntPtr.Size != 8 ||
+                !DesktopGraphics.SupportsTextureUploads(Application.platform, SystemInfo.graphicsDeviceType) ||
                 !RetooledRuntime.IsSupported(Versioning.version_major, Versioning.version_minor,
                     Application.unityVersion, assemblies))
                 return;
@@ -48,7 +48,8 @@ namespace Koe.Retooled
 
             var profile = Assembly.LoadFrom(payload).GetType("SoeParallaxRelease", true);
             profile.GetMethod("CheckCompatibility").Invoke(null, null);
-            bool renderOnlyBundles = Environment.GetEnvironmentVariable("KOE_RETOOLED_PARALLAX_RENDER_ONLY") == "1";
+            bool renderOnlyBundles = Application.platform == RuntimePlatform.WindowsPlayer &&
+                Environment.GetEnvironmentVariable("KOE_RETOOLED_PARALLAX_RENDER_ONLY") == "1";
             profile.GetMethod("Start").Invoke(null, new object[] { directory, renderOnlyBundles });
         }
 

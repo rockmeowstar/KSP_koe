@@ -71,31 +71,18 @@ namespace Soe.Menu
 
         private void Awake()
         {
-#if KOE_RETOOLED
-            if (!StartupOptions.Enabled(StartupOptions.EveRenderTextureBacking) ||
-                !StartupOptions.AssemblyInstalled("EVEManager"))
-            {
-                StartupOptions.Disarm(this);
-                return;
-            }
-#else
-            if (!StartupOptions.Enabled(StartupOptions.EveRenderTextureBacking))
-            {
-                if (Environment.OSVersion.Platform != PlatformID.Win32NT ||
-                    SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11)
-                    UnavailableReason = "Requires Windows and Direct3D 11.";
-                else if (CloudDdsUpload.FindLoader() == null)
-                    UnavailableReason = "Requires the EVE DDS loader.";
-                StartupOptions.Disarm(this);
-                return;
-            }
-#endif
             try
             {
-                if (Environment.OSVersion.Platform != PlatformID.Win32NT ||
-                    SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11)
-                    throw new NotSupportedException("Compressed cloud texture backing requires Windows and D3D11.");
-                BindAndPatch(new Harmony(PatchId));
+                bool supported = DesktopGraphics.SupportsTextureUploads(Application.platform, SystemInfo.graphicsDeviceType);
+                var converter = supported ? CloudDdsUpload.FindLoader() : null;
+                UnavailableReason = !supported ? "Requires a supported desktop graphics backend." :
+                    converter == null ? "Requires the EVE DDS loader." : null;
+                if (UnavailableReason != null || !StartupOptions.Enabled(StartupOptions.EveRenderTextureBacking))
+                {
+                    StartupOptions.Disarm(this);
+                    return;
+                }
+                BindAndPatch(new Harmony(PatchId), converter);
                 DontDestroyOnLoad(this);
                 installed = true;
 #if KOE_RETOOLED
@@ -111,10 +98,8 @@ namespace Soe.Menu
             }
         }
 
-        private static void BindAndPatch(Harmony harmony)
+        private static void BindAndPatch(Harmony harmony, MethodInfo converter)
         {
-            var converter = CloudDdsUpload.FindLoader();
-            if (converter == null) throw new NotSupportedException("EVE DDS loader missing.");
             var utils = converter.DeclaringType.Assembly;
             var eveDirectory = Path.GetDirectoryName(utils.Location);
             var assemblies = AppDomain.CurrentDomain.GetAssemblies();
@@ -245,6 +230,10 @@ namespace Soe.Menu
             HashSet<object> owners;
             if (texture == null || !texture.isReadable || !ReferenceEquals(wrapperTexture.GetValue(wrapper), texture) ||
                 !OwnersMatch(entry, texture, out owners)) return;
+            if (Application.platform != RuntimePlatform.WindowsPlayer &&
+                (!SystemInfo.SupportsTextureFormat(texture.format) ||
+                 !SystemInfo.IsFormatSupported(texture.graphicsFormat, UnityEngine.Experimental.Rendering.FormatUsage.Sample)))
+                return;
 
             string path = Path.Combine(KSPUtil.ApplicationRootPath, "GameData", name + ".dds");
             try

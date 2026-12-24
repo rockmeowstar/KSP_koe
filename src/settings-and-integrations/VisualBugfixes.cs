@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using Koe.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -29,8 +30,14 @@ namespace Soe.Menu
         private delegate int Install(string wet, string horizon);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate void ReadCounters([Out] long[] values);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void SetGlWetSlope(int enabled);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate ulong CountGlReplacements();
 
         private ReadCounters counters;
+        private UnixNativeLibrary glModule;
+        private CountGlReplacements glWetReplacements, glHorizonReplacements;
 
         internal static string UnavailableReason(string key)
         {
@@ -57,6 +64,12 @@ namespace Soe.Menu
                 return;
             }
 #endif
+            if ((Application.platform == RuntimePlatform.LinuxPlayer || Application.platform == RuntimePlatform.OSXPlayer) &&
+                SystemInfo.graphicsDeviceType == GraphicsDeviceType.OpenGLCore)
+            {
+                OpenGlAwake();
+                return;
+            }
             wetUnavailable = Check("EVEManager", "Environmental Visual Enhancements", WetRecipe);
             if (wetUnavailable == null && !StartupOptions.AssemblyInstalled("Deferred"))
                 wetUnavailable = "Requires Deferred for EVE wet surfaces.";
@@ -103,8 +116,53 @@ namespace Soe.Menu
             }
         }
 
+        private void OpenGlAwake()
+        {
+            if (!StartupOptions.AssemblyInstalled("EVEManager") || !StartupOptions.AssemblyInstalled("Deferred"))
+                wetUnavailable = "Requires Environmental Visual Enhancements and Deferred.";
+            if (!StartupOptions.AssemblyInstalled("Scatterer"))
+                horizonUnavailable = "Requires Scatterer.";
+            if (wetUnavailable != null && horizonUnavailable != null)
+            {
+                StartupOptions.Disarm(this);
+                return;
+            }
+            try
+            {
+                glModule = UnixNativeLibrary.OpenLoaded(Environment.GetEnvironmentVariable("KOE_GL_ADAPTER"),
+                    Application.platform == RuntimePlatform.OSXPlayer);
+                if (glModule == null) throw new NotSupportedException("Launch through the KOE OpenGL adapter.");
+                var wetToggle = glModule.Export<SetGlWetSlope>("KoeEnableGlWetSlope");
+                var horizonToggle = glModule.Export<SetGlWetSlope>("KoeEnableGlHorizonSeam");
+                glWetReplacements = glModule.Export<CountGlReplacements>("KoeGlWetSlopeReplacements");
+                glHorizonReplacements = glModule.Export<CountGlReplacements>("KoeGlHorizonReplacements");
+                bool wet = wetUnavailable == null && StartupOptions.Enabled(StartupOptions.WetTrees);
+                bool horizon = horizonUnavailable == null && StartupOptions.Enabled(StartupOptions.HorizonSeam);
+                wetToggle(wet ? 1 : 0);
+                horizonToggle(horizon ? 1 : 0);
+                DontDestroyOnLoad(this);
+                Debug.Log("[KOE Bugfixes] OpenGL adapter attached. Wet Trees=" + wet + ", Horizon Seam=" + horizon);
+            }
+            catch (Exception error)
+            {
+                if (glModule != null) glModule.Dispose();
+                glWetReplacements = null;
+                glHorizonReplacements = null;
+                glModule = null;
+                initializationError = error.Message;
+                StartupOptions.Disarm(this);
+            }
+        }
+
         private void OnApplicationQuit()
         {
+            if (glModule != null)
+            {
+                Debug.Log("[KOE Bugfixes] OpenGL shader replacements. Wet Trees=" + glWetReplacements() +
+                    ", Horizon Seam=" + glHorizonReplacements());
+                glModule.Dispose();
+                glModule = null;
+            }
             if (counters == null) return;
             var values = new long[4];
             counters(values);

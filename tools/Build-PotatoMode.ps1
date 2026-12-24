@@ -37,13 +37,13 @@ try {
     if ($LASTEXITCODE) { throw 'PQS compilation failed' }
 
     $names=@('OptionsWindow','StartupOptions','OptimizationSettings','MultiCorePhysics','PhysicsWorkerPool','RadiantVisibilityGraph','RadiantSpatialIndex','AeroPowerCache','ExactDragPowerCache','ShockConvectionCache','ShockConvectionMath','RealPriorityFuel','CollisionBodyCache','ParallaxStartup','FlightModCompatibility','MethodContract','FarForceKernels',
-        'VisualBugfixes','DeferredSsrFix','CloudDdsMappedStream','CloudDdsUpload','CloudCompressedBacking',
+        'VisualBugfixes','DeferredSsrFix','CloudDdsMappedStream','CloudDdsUpload','CloudCompressedBacking','CloudPayloadBytes','DesktopGraphics',
         'CloudRenderTextureBacking','CloudAlphaNames','CloudTargetLifetime','CloudCurveBake','CloudDensityCurveLength',
         'ScattererMotionMatrices','ScattererMotionKernel','StockPqsTangentNormals','PqsVoronoiOrdered',
         'StockPqsVoronoiCrater','OptionalInteriorPatches','CameraToolsToolbar','PlanetShineLighting',
         'EveCurveKernel','FarForceAtoms','FarMeshMath','FarMeshTransform','FarStressMath','FarStressCheck','FarCrossFlowMath','FarCrossFlow','FarVoxelPublication','FarDebugVoxel','FarVoxelEdges','PotatoAudioBacking','PotatoLauncherSettings')
     $sources=$names | ForEach-Object {"src/settings-and-integrations/$_.cs"}
-    $sources += @('src/stock-features/deltav-priority-fuel-withdrawal/PartSetPullMath.cs','src/stock-features/deltav-priority-fuel-withdrawal/FuelPullMath.cs')
+    $sources += @('src/stock-features/deltav-priority-fuel-withdrawal/PartSetPullMath.cs','src/stock-features/deltav-priority-fuel-withdrawal/FuelPullMath.cs', 'src/rendering/UnixNativeLibrary.cs')
     $ui=Get-ChildItem -LiteralPath $managed -File -Filter 'UnityEngine.*Module.dll' |
         Where-Object Name -ne 'UnityEngine.CoreModule.dll' | ForEach-Object {"/r:$($_.FullName)"}
     dotnet $compiler /nologo /noconfig /nostdlib+ /target:library /optimize+ /unsafe /langversion:7.3 /nowarn:0618 /define:SOE_CLOUD_RELEASE "/out:$build/0_SoeSettings.dll" $core $ui "/r:$harmony" "/r:$managed/UnityEngine.UI.dll" $sources
@@ -54,7 +54,7 @@ try {
 
     $sceneSources = Get-ChildItem 'src/potato' -Filter *.cs | Where-Object Name -ne 'StockLoaderSettings.cs' |
         Select-Object -ExpandProperty FullName
-    dotnet $compiler /nologo /noconfig /nostdlib+ /target:library /optimize+ /unsafe /langversion:7.3 "/out:$build/KOE.PotatoScene.dll" $core "/r:$managed/UnityEngine.AudioModule.dll" "/r:$managed/KSPAssets.dll" "/r:$managed/UnityEngine.AssetBundleModule.dll" "/r:$managed/UnityEngine.UnityWebRequestModule.dll" "/r:$managed/UnityEngine.UnityWebRequestAssetBundleModule.dll" "/r:$managed/UnityEngine.UI.dll" "/r:$managed/UnityEngine.JSONSerializeModule.dll" "/r:$build/0_SoeSettings.dll" "/r:$harmony" $sceneSources
+    dotnet $compiler /nologo /noconfig /nostdlib+ /target:library /optimize+ /unsafe /langversion:7.3 "/out:$build/KOE.PotatoScene.dll" $core "/r:$managed/UnityEngine.AudioModule.dll" "/r:$managed/KSPAssets.dll" "/r:$managed/UnityEngine.AssetBundleModule.dll" "/r:$managed/UnityEngine.UnityWebRequestModule.dll" "/r:$managed/UnityEngine.UnityWebRequestAssetBundleModule.dll" "/r:$managed/UnityEngine.UI.dll" "/r:$managed/UnityEngine.JSONSerializeModule.dll" "/r:$managed/UnityEngine.ImageConversionModule.dll" "/r:$build/0_SoeSettings.dll" "/r:$harmony" $sceneSources
     if ($LASTEXITCODE) { throw 'Stock scene compilation failed' }
     Copy-Item -LiteralPath 'src/potato/stock-1125-map-ranges.tsv' -Destination $build
     Copy-Item -LiteralPath 'src/potato/stock-1125-lower-mips.json' -Destination $build

@@ -8,6 +8,13 @@ using System.Threading.Tasks;
 // One exact range per request. The caller owns the transient payload.
 internal static class StockScaledTextureSource
 {
+    internal static string DataRoot(string dataPath, bool appBundle)
+    {
+        if (!appBundle) return dataPath;
+        var bundled = Path.Combine(dataPath, "Resources", "Data");
+        return Directory.Exists(bundled) ? bundled : dataPath;
+    }
+
     internal static Task<byte[]> Read(string dataRoot, string name, long offset, int length, string hash,
                                       CancellationToken cancellation)
     {

@@ -1,6 +1,14 @@
+#if defined(_WIN32)
 #include <windows.h>
 #include <cstdint>
 #include <cstring>
+#define KOE_EXPORT extern "C" __declspec(dllexport)
+#elif defined(KOE_RETOOLED)
+#include <dlfcn.h>
+#define KOE_EXPORT extern "C" __attribute__((visibility("default")))
+#else
+#error The retail material setter binds a Windows-specific native address.
+#endif
 
 namespace {
 #if !defined(KOE_RETOOLED)
@@ -16,26 +24,39 @@ struct Write {
     int property;
     float value;
 };
-static_assert(sizeof(Write) == 16, "The Win64 material record must be 16 bytes");
+static_assert(sizeof(Write) == 16, "The 64-bit material record must be 16 bytes");
 
 using SetFloat = void(*)(void*, int, float);
 SetFloat setFloat = nullptr;
 }
 
 #if defined(KOE_RETOOLED)
-extern "C" __declspec(dllexport) int BindWaterfallMaterialBatch(void* managedMethod) {
+using LookupInternalCall = void*(*)(void*);
+#if defined(_WIN32)
+KOE_EXPORT int BindWaterfallMaterialBatch(void* managedMethod) {
     setFloat = nullptr;
     if (managedMethod == nullptr) return 0;
     const auto mono = GetModuleHandleW(L"mono-2.0-bdwgc.dll");
     if (mono == nullptr) return 0;
-    using LookupInternalCall = void*(*)(void*);
     const auto lookup = reinterpret_cast<LookupInternalCall>(GetProcAddress(mono, "mono_lookup_internal_call"));
     if (lookup == nullptr) return 0;
     setFloat = reinterpret_cast<SetFloat>(lookup(managedMethod));
     return setFloat != nullptr;
 }
 #else
-extern "C" __declspec(dllexport) int BindWaterfallMaterialBatch() {
+KOE_EXPORT int BindWaterfallMaterialBatchUnix(void* managedMethod, const char* monoPath) {
+    setFloat = nullptr;
+    if (!managedMethod || !monoPath || *monoPath != '/') return 0;
+    const auto mono = dlopen(monoPath, RTLD_NOW | RTLD_NOLOAD);
+    if (!mono) return 0;
+    const auto lookup = reinterpret_cast<LookupInternalCall>(dlsym(mono, "mono_lookup_internal_call"));
+    if (lookup) setFloat = reinterpret_cast<SetFloat>(lookup(managedMethod));
+    dlclose(mono);
+    return setFloat != nullptr;
+}
+#endif
+#else
+KOE_EXPORT int BindWaterfallMaterialBatch() {
     setFloat = nullptr;
     const auto module = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(L"UnityPlayer.dll"));
     if (module == 0) return 0;
@@ -46,7 +67,7 @@ extern "C" __declspec(dllexport) int BindWaterfallMaterialBatch() {
 }
 #endif
 
-extern "C" __declspec(dllexport) int WriteWaterfallMaterialBatch(const Write* writes, int count) {
+KOE_EXPORT int WriteWaterfallMaterialBatch(const Write* writes, int count) {
     if (setFloat == nullptr || writes == nullptr || count <= 0) return 0;
     if (count == 1) {
         if (writes->material == nullptr) return 0;

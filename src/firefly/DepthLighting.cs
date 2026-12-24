@@ -50,13 +50,15 @@ namespace FireflyIdleFix
         static PropertyInfo replacements;
         static bool replacementsReady;
         static readonly HashSet<string> warned = new HashSet<string>();
-        static bool attached, failed, logged, includeAuditedStockShaders;
+        static bool attached, failed, logged, includeAuditedStockShaders, windowsDepth;
         static GameScenes scene;
         static int originalLights;
         static long applied;
         public static bool Bind(Harmony harmony, bool budgetCandidate)
         {
-            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D11)
+            bool windows = SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11;
+            if (!windows && (!SupportsUnixDepth() ||
+                Environment.GetEnvironmentVariable("KOE_UNIX_FIREFLY_DEPTH") != "1"))
                 return false;
             if (Environment.GetEnvironmentVariable("KOE_FIREFLY_DEPTH_DISABLE") == "1"
                 || Environment.GetEnvironmentVariable("KOE_DEPTH_LIGHT_AUDIT") == "1")
@@ -64,16 +66,31 @@ namespace FireflyIdleFix
             var loader = AccessTools.TypeByName("Deferred.ShaderLoader");
             // AI-generated comment: All selected replacement Shader objects are byte-identical in
             // Deferred 1.3.3 and 1.3.5. Other changed shaders are not admitted.
-            if (loader != null && KnownDeferred(loader.Assembly.Location))
+            if (windows && loader != null && KnownDeferred(loader.Assembly.Location))
                 replacements = loader.GetProperty("ReplacementShaders", BindingFlags.Public | BindingFlags.Static);
-            includeAuditedStockShaders = budgetCandidate;
-            harmony.Patch(AccessTools.Method(typeof(AtmoFxModule), "CreateVesselFx"), postfix: new HarmonyMethod(typeof(DepthLighting), "Register"));
-            harmony.Patch(AccessTools.Method(typeof(AtmoFxModule), "RemoveVesselFx"), prefix: new HarmonyMethod(typeof(DepthLighting), "Unregister"));
+            windowsDepth = windows;
+            includeAuditedStockShaders = windows && budgetCandidate;
+            var create = AccessTools.Method(typeof(AtmoFxModule), "CreateVesselFx");
+            var remove = windows ? AccessTools.Method(typeof(AtmoFxModule), "RemoveVesselFx") :
+                AccessTools.DeclaredMethod(typeof(AtmoFxModule), "RemoveVesselFx", new[] { typeof(bool) });
+            if (create == null || remove == null) return false;
+            harmony.Patch(create, postfix: new HarmonyMethod(typeof(DepthLighting), "Register"));
+            harmony.Patch(remove, prefix: new HarmonyMethod(typeof(DepthLighting), "Unregister"));
             Camera.onPreCull += Before;
             Camera.onPostRender += After;
             attached = true;
             scene = HighLogic.LoadedScene;
             return true;
+        }
+
+        internal static bool SupportsUnixDepth()
+        {
+            var renderer = SystemInfo.graphicsDeviceType;
+            return GraphicsSettings.currentRenderPipeline == null &&
+                (Application.platform == RuntimePlatform.LinuxPlayer &&
+                    (renderer == GraphicsDeviceType.OpenGLCore || renderer == GraphicsDeviceType.Vulkan) ||
+                 Application.platform == RuntimePlatform.OSXPlayer &&
+                    (renderer == GraphicsDeviceType.OpenGLCore || renderer == GraphicsDeviceType.Metal));
         }
 
         internal static bool Matches(string path, string expected)
@@ -214,7 +231,8 @@ namespace FireflyIdleFix
                     if (!checkedMaterials.Add(material))
                         continue;
                     var shader = material == null ? null : material.shader;
-                    if (shader == null || (!supported.Contains(shader) && !TufxDepthShader.Contains(shader)))
+                    if (shader == null || (!windowsDepth && !shader.isSupported) ||
+                        (!supported.Contains(shader) && (!windowsDepth || !TufxDepthShader.Contains(shader))))
                     {
                         string name = shader == null ? "missing" : shader.name;
                         if (warned.Add(name))

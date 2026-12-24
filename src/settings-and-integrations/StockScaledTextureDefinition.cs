@@ -77,14 +77,19 @@ internal sealed class StockScaledTextureDefinition
             Width = width, Height = height, MipCount = mips, Format = (ExtendedTextureFormat)format,
             Linear = linear, Readable = false
         };
-        string path = expanded ? packedRgba : Path.Combine(Application.dataPath, source);
+        string path = expanded ? packedRgba : Path.Combine(DataRoot, source);
         return TextureLoader.LoadOwnedTexture2D(config, path, expanded ? 0 : offset, length);
     }
 #endif
 
     internal Task<byte[]> Read(CancellationToken cancellation)
     {
-        return StockScaledTextureSource.Read(Application.dataPath, Source, Offset, Length, Hash, cancellation);
+        return StockScaledTextureSource.Read(DataRoot, Source, Offset, Length, Hash, cancellation);
+    }
+
+    internal static string DataRoot
+    {
+        get { return StockScaledTextureSource.DataRoot(Application.dataPath, Application.platform == RuntimePlatform.OSXPlayer); }
     }
 
     internal Texture2D Rebuild(StockTextureSampler sampler, byte[] bytes)

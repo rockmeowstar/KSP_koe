@@ -96,6 +96,7 @@ $sources = @('RetooledRuntime.cs', 'RetooledBootstrap.cs', 'RetooledStockModules
 $sources += Join-Path $repository 'src/settings-and-integrations/OptimizationSettings.cs'
 if ($Parallax) {
     $sources += Join-Path $PSScriptRoot 'parallax/RetooledParallaxStartup.cs'
+    $sources += Join-Path $repository 'src/settings-and-integrations/DesktopGraphics.cs'
 }
 if ($StockUploadLifetimePilot) {
     $sources += Join-Path $repository 'src/core/StockAssetCpuLifetime.cs'
@@ -164,7 +165,7 @@ if ($StockTextureCatalog) {
     ).ForEach({ '/reference:' + (Join-Path $Managed $_) })
     $integration = Join-Path $repository 'src/settings-and-integrations'
     $textureSources = @(
-        'KoeStockTextureStartup', 'StockTextureSlotOwnership', 'KoeTextureReplacement',
+        'KoeStockTextureStartup', 'StockTextureSlotOwnership', 'KoeTextureReplacement', 'DesktopGraphics',
         'StockScaledTextureResidency', 'StockScaledTextureDefinition', 'StockScaledTextureSource',
         'StockPqsFarBuildBudget', 'StockPqsFixedPoint', 'StockPqsMapPrewarm',
         'StockDormantPartTextures', 'StockFallbackAtlasResidency', 'StockSceneryRenderers'
@@ -233,6 +234,7 @@ if ($Waterfall) {
         'WaterfallLoopKernels', 'MaterialBatchRuntime', 'MaterialBatchBridge').
         ForEach({ Join-Path $waterfallRoot "$_.cs" })
     $waterfallSources += Join-Path $PSScriptRoot 'RetooledOptions.cs'
+    $waterfallSources += Join-Path $repository 'src/rendering/UnixNativeLibrary.cs'
     & $compiler /nologo /noconfig /nostdlib /target:library /optimize+ /unsafe `
         '/define:KOE_RETOOLED,KOE_WATERFALL_COMPAT' "/out:$payloads/KOE.Retooled.Waterfall.dll.koepayload" `
         "/reference:$Harmony" "/reference:$Waterfall" $waterfallReferences $waterfallSources

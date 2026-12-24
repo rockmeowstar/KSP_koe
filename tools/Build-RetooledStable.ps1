@@ -54,6 +54,7 @@ $files = (SourceFiles 'src/retooled' @('RetooledRuntime', 'RetooledBootstrap', '
     'RetooledOptionalModules', 'RetooledOptions')) + @("$integration/OptimizationSettings.cs",
     "$integration/BurstPqsStartupGuard.cs",
     "$integration/MethodContract.cs", 'src/retooled/RetooledShineFixMasks.cs',
+    "$integration/DesktopGraphics.cs",
     'src/retooled/parallax/RetooledParallaxStartup.cs', 'src/core/StockAssetCpuLifetime.cs',
     'src/retooled/gpu/RetooledTextureCache.cs')
 Build 'KOE.Retooled.dll' $files 'KOE_RETOOLED,KOE_RETOOLED_D3D11_CACHE,KOE_RETOOLED_D3D11_OPT_IN'
@@ -62,7 +63,7 @@ $files = (SourceFiles $integration @('OptionsWindow', 'StartupOptions', 'Optimiz
     'MultiCorePhysics', 'RadiantVisibilityGraph', 'AeroPowerCache', 'ShockConvectionCache',
     'RealPriorityFuel', 'CollisionBodyCache', 'FarMeshTransform', 'FarStressCheck', 'FarCrossFlow',
     'FarVoxelPublication', 'FarDebugVoxel', 'FarVoxelEdges', 'FarMeshMath', 'FarStressMath',
-    'FarCrossFlowMath', 'MethodContract', 'ExactDragPowerCache', 'PhysicsWorkerPool', 'RadiantSpatialIndex')) + @($runtime, $options,
+    'FarCrossFlowMath', 'MethodContract', 'ExactDragPowerCache', 'PhysicsWorkerPool', 'RadiantSpatialIndex', 'DesktopGraphics')) + @($runtime, $options,
     'src/retooled/flight-passes/RetooledDragCubeIntegration.cs',
     'src/retooled/flight-passes/RetooledHeatProjection.cs',
     'src/retooled/flight-passes/RetooledProjectionKernel.cs',
@@ -75,7 +76,7 @@ Build 'KOE.Retooled.Options.dll' $files 'KOE_RETOOLED,SOE_CLOUD_RELEASE,KOE_RETO
 $files = (SourceFiles $integration @('KoeStockTextureStartup', 'StockTextureSlotOwnership',
     'KoeTextureReplacement', 'StockScaledTextureResidency', 'StockScaledTextureDefinition',
     'StockScaledTextureSource', 'StockPqsFarBuildBudget', 'StockPqsFixedPoint', 'StockPqsMapPrewarm',
-    'StockDormantPartTextures', 'StockFallbackAtlasResidency', 'StockSceneryRenderers')) +
+    'StockDormantPartTextures', 'StockFallbackAtlasResidency', 'StockSceneryRenderers', 'DesktopGraphics')) +
     @('src/gpu/StockTextureCatalogAdmission.cs', $runtime, $options)
 Build 'KOE.Retooled.StockResidency.dll' $files 'KOE_RETOOLED,KOE_STOCK_RESIDENCY'
 
@@ -91,16 +92,17 @@ Build 'KOE.Retooled.ReStock.dll' (@($runtime, 'src/retooled/restock/RetooledReSt
 Build 'KOE.Retooled.VerifiedFontBacking.dll' @($runtime, $options,
     "$lifetime/VerifiedFontAtlasMemory.cs") 'KOE_RETOOLED' @("/r:retooledTmp=$Managed/Unity.TextMeshPro.dll")
 
-$files = (SourceFiles $integration @('CloudAlphaNames', 'CloudCompressedBacking', 'CloudCurveBake',
+$files = (SourceFiles $integration @('CloudAlphaNames', 'CloudCompressedBacking', 'CloudPayloadBytes', 'CloudCurveBake',
     'CloudDdsMappedStream', 'CloudDdsUpload', 'CloudDensityCurveLength', 'CloudRenderTextureBacking',
     'CloudTargetLifetime', 'DeferredSsrFix', 'EveCurveKernel', 'MethodContract', 'ScattererMotionKernel',
-    'ScattererMotionMatrices')) + (SourceFiles $lifetime @('CloudMainMenuResidency', 'EveMappedSdfUpload',
+    'ScattererMotionMatrices', 'DesktopGraphics')) + (SourceFiles $lifetime @('CloudMainMenuResidency', 'EveMappedSdfUpload',
     'EveParticleCameraLifetime', 'EveParticleHolderLifetime', 'EveParticleMeshUpload',
     'ScattererMappedAtlasUpload', 'ScattererSunflareReloadLifetime', 'EveCloudNormalMapResidency',
     'PlanetRingMemory')) +
     @($runtime, $options, 'src/retooled/cloud/CloudStartupOptions.cs')
 Build 'KOE.Retooled.Cloud.dll' $files 'KOE_RETOOLED,SOE_CLOUD_RELEASE'
 Build 'KOE.Retooled.CloudVisual.dll' @($runtime, $options, "$integration/VisualBugfixes.cs",
+    'src/rendering/UnixNativeLibrary.cs',
     "$integration/ScattererEvaPortrait.cs",
     'src/retooled/cloud/CloudStartupOptions.cs') 'KOE_RETOOLED_CLOUD_VISUAL'
 
@@ -119,7 +121,8 @@ Build 'KOE.Retooled.FlightPasses.dll.koepayload' (@($runtime,
     'src/retooled/flight-passes/RetooledShockTangent.cs', 'src/retooled/flight-passes/ShockTangentCache.cs') + $stableContract) 'KOE_RETOOLED,KOE_RETOOLED_STABLE_SHOCK'
 Build 'ResourceMassFeature.dll.koepayload' @('src/stock-features/resource-mass-ordered-list/ResourceMassFeature.cs')
 Build 'BuoyancyPoseFeature.dll.koepayload' @('src/stock-features/buoyancy-local-pose/BuoyancyPoseFeature.cs')
-Build 'VertexBindingsFeature.dll.koepayload' @('src/stock-features/validated/VertexBindingsFeature.cs')
+Build 'VertexBindingsFeature.dll.koepayload' @('src/stock-features/validated/VertexBindingsFeature.cs',
+    'src/rendering/UnixNativeLibrary.cs')
 Build 'AtlasBlendFeature.dll.koepayload' @('src/stock-features/terrain-atlas-blend/AtlasBlend.cs',
     'src/stock-features/terrain-atlas-blend/AtlasBlendFeature.cs', "$integration/MethodContract.cs")
 Build 'RetooledDormantQuads.dll.koepayload' @('src/retooled/terrain/RetooledDormantQuads.cs',
@@ -142,7 +145,8 @@ Build 'DragCubeFastFeature.dll.koepayload' ((SourceFiles 'src/stock-features/dra
 
 $waterfall = Join-Path $ModdedGameData 'Waterfall/Plugins/Waterfall.dll'
 $files = (SourceFiles 'src/waterfall' @('WaterfallCompatibility', 'WaterfallMaterialLifetime',
-    'WaterfallNumericKernels', 'WaterfallLoopKernels', 'MaterialBatchRuntime', 'MaterialBatchBridge')) + @($options)
+    'WaterfallNumericKernels', 'WaterfallLoopKernels', 'MaterialBatchRuntime', 'MaterialBatchBridge')) +
+    @($options, 'src/rendering/UnixNativeLibrary.cs')
 Build 'KOE.Retooled.Waterfall.dll.koepayload' $files 'KOE_RETOOLED,KOE_WATERFALL_COMPAT' @("/r:$waterfall")
 
 $files = (SourceFiles $integration @('FlightModCompatibility', 'FarForceAtoms', 'FarForceKernels',
@@ -152,7 +156,7 @@ Build 'KOE.Retooled.Far.dll.koepayload' $files 'KOE_RETOOLED,KOE_RETOOLED_STABLE
 $firefly = Join-Path $ModdedGameData 'Firefly/Plugins/Firefly.dll'
 $fireflyApi = Join-Path $ModdedGameData 'FireflyAPI/Plugins/FireflyAPI.dll'
 $files = (SourceFiles 'src/firefly' @('FireflyIdleFix', 'FireflyBoundsMeshes', 'EnvelopeCommands',
-    'GlobalCommandCache', 'StockTrailGate', 'NativeDepth')) + @($runtime, $options,
+    'GlobalCommandCache', 'StockTrailGate', 'NativeDepth', 'DepthLighting', 'TufxDepthShader')) + @($runtime, $options,
     'src/retooled/firefly/FireflyIntegration.cs', "$lifetime/FireflyPartialUnloadLifetime.cs",
     "$integration/MethodContract.cs")
 Build 'KOE.Retooled.Firefly.dll.koepayload' $files 'KOE_RETOOLED,KOE_RETOOLED_STABLE_FIREFLY' @("/r:$firefly", "/r:$fireflyApi")

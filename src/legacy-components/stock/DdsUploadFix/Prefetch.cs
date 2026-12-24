@@ -293,15 +293,14 @@ namespace DdsUploadFix
                     // AI-generated comment: KSP starts addons inside LoadObjects; its factory/driver already ran.
                     // Begin at the first actual DDS read and stop on the database-complete event.
                     var database = GameDatabase.Instance;
-                    if (database != null && !database.IsReady())
+                    var resources = KerbalOverEngineering.Options.LoadingResources.Current;
+                    if (resources.DdsBudget > 0 && database != null && !database.IsReady())
                     {
                         var paths = new List<string>();
                         foreach (var file in database.root.GetFiles(UrlDir.FileType.Texture))
                             if (string.Equals(file.fileExtension, "dds", StringComparison.OrdinalIgnoreCase))
                                 paths.Add(file.fullPath);
-                        var resources = KerbalOverEngineering.Options.LoadingResources.Current;
-                        if (resources.DdsBudget > 0)
-                            active = new FilePrefetch(paths, resources.DdsBudget, resources.Workers);
+                        active = new FilePrefetch(paths, resources.DdsBudget, resources.Workers);
                     }
                 }
                 catch (Exception ex)

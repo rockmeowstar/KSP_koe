@@ -327,6 +327,7 @@ namespace Soe.Menu
             parallaxAvailable = StartupOptions.ParallaxInstalled;
 #if KOE_RETOOLED
             parallaxMemorySupported = parallaxAvailable &&
+                DesktopGraphics.SupportsTextureUploads(Application.platform, SystemInfo.graphicsDeviceType) &&
                 Koe.Retooled.RetooledRuntime.HasRetooledTextureLoader(AppDomain.CurrentDomain.GetAssemblies()) &&
                 Koe.Retooled.RetooledRuntime.HasParallaxProfile(typeof(Versioning).Assembly,
                     Path.Combine(StartupOptions.DataDirectory, "Parallax")) &&
@@ -1158,10 +1159,7 @@ namespace Soe.Menu
             const string companion = "KOE.Retooled.Companions";
             adapterReasons.Clear();
             adapterReasons[StartupOptions.EveMappedDds] = AdapterReason(cloud, "CloudDdsUpload");
-            adapterReasons[StartupOptions.EveRenderTextureBacking] =
-                Application.platform != RuntimePlatform.WindowsPlayer ||
-                SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Direct3D11
-                    ? "Requires Windows and Direct3D 11." : AdapterReason(cloud, "CloudRenderTextureBacking");
+            adapterReasons[StartupOptions.EveRenderTextureBacking] = AdapterReason(cloud, "CloudRenderTextureBacking");
             adapterReasons[StartupOptions.EveCurveBake] = AdapterReason(cloud, "CloudCurveBake");
             adapterReasons[StartupOptions.EveAlphaNames] = AdapterReason(cloud, "CloudAlphaNames");
             adapterReasons[StartupOptions.EveTargetLifetime] = AdapterReason(cloud, "CloudTargetLifetime");

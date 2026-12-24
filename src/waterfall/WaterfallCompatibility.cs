@@ -29,7 +29,8 @@ namespace WaterfallWork
         public static void Initialize()
         {
 #if KOE_RETOOLED
-            if (Application.platform == RuntimePlatform.WindowsPlayer && IntPtr.Size == 8 &&
+            if (IntPtr.Size == 8 && (Application.platform == RuntimePlatform.WindowsPlayer ||
+                Application.platform == RuntimePlatform.LinuxPlayer || Application.platform == RuntimePlatform.OSXPlayer) &&
                 Environment.GetEnvironmentVariable("KOE_RETOOLED_WATERFALL_NATIVE_BATCH") == "1")
             {
                 try { BindBatch(); }

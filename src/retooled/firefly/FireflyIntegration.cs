@@ -37,7 +37,7 @@ namespace FireflyIdleFix
 {
     public sealed partial class Bootstrap
     {
-        private bool nativeDepth;
+        private bool nativeDepth, portableDepth;
 
         private void Awake()
         {
@@ -78,10 +78,17 @@ namespace FireflyIdleFix
                 bool depthRequested = depthMode == "1";
 #endif
                 if (depthRequested && Koe.Retooled.RetooledOptions.Enabled("rendering"))
-                    TryInstall("native-depth", harmony => nativeDepth = NativeDepth.Bind(harmony));
+                {
+                    if (DepthLighting.SupportsUnixDepth())
+                        TryInstall("portable-depth", harmony => portableDepth = DepthLighting.Bind(harmony, false));
+                    else
+                        TryInstall("native-depth", harmony => nativeDepth = NativeDepth.Bind(harmony));
+                }
+                if (portableDepth) StartCoroutine(DepthLighting.EndFrames());
                 DontDestroyOnLoad(gameObject);
                 Debug.Log("[KOE Retooled Firefly] zero=" + zero + " envelope reuse=" + commands +
-                    " stock trails=" + trails + " partial unload cleanup=" + cleanup + " native depth=" + nativeDepth);
+                    " stock trails=" + trails + " partial unload cleanup=" + cleanup + " native depth=" + nativeDepth +
+                    " portable depth=" + portableDepth);
             }
             catch (Exception error)
             {
@@ -90,8 +97,14 @@ namespace FireflyIdleFix
             }
         }
 
+        private void Update()
+        {
+            if (portableDepth) DepthLighting.FrameStart();
+        }
+
         private void OnDestroy()
         {
+            if (portableDepth) DepthLighting.Stop();
             if (!nativeDepth) return;
             NativeDepth.Stop();
             Debug.Log("[KOE Retooled Firefly] depth scopes=" + NativeDepth.CountScopes() +

@@ -30,6 +30,7 @@ $references = @('mscorlib.dll', 'System.dll', 'System.Core.dll', 'netstandard.dl
     'Assembly-CSharp.dll', 'UnityEngine.CoreModule.dll') | ForEach-Object { '/reference:' + (Join-Path $Managed $_) }
 $sources = @(
     (Join-Path $repository 'src/settings-and-integrations/VisualBugfixes.cs'),
+    (Join-Path $repository 'src/rendering/UnixNativeLibrary.cs'),
     (Join-Path $PSScriptRoot 'CloudStartupOptions.cs'),
     (Join-Path $PSScriptRoot '../RetooledOptions.cs'),
     (Join-Path $PSScriptRoot '../RetooledRuntime.cs')

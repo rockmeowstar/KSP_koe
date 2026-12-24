@@ -91,6 +91,7 @@ internal sealed class ParallaxDistantMips
         var total = Stopwatch.StartNew();
         var upload = new Stopwatch();
         var entries = read.Result;
+        bool requireExactFormat = Application.platform != RuntimePlatform.WindowsPlayer;
         for (int start = 0; start < entries.Length; start += WarmBatchSize)
         {
             int first = start;
@@ -108,9 +109,13 @@ internal sealed class ParallaxDistantMips
             {
                 var entry = entries[first + i];
                 if (payload.Result[i] == null) continue;
-                textures.Add(entry.Path, entry.Create(payload.Result[i]));
+                var texture = entry.Create(payload.Result[i], requireExactFormat);
+                if (texture != null)
+                {
+                    textures.Add(entry.Path, texture);
+                    bytes += entry.Length;
+                }
                 payload.Result[i] = null;
-                bytes += entry.Length;
                 if (upload.Elapsed.TotalMilliseconds >= UploadBudgetMs && i + 1 < count)
                 {
                     peakMs = Math.Max(peakMs, upload.Elapsed.TotalMilliseconds);
@@ -415,11 +420,18 @@ internal sealed class ParallaxDistantMips
                 throw new InvalidDataException("Distant mip checksum differs: " + Path);
         }
 
-        internal Texture2D Create(byte[] payload)
+        internal Texture2D Create(byte[] payload, bool requireExactFormat)
         {
-            var texture = new Texture2D(width, height, (TextureFormat)format, mips, color == 0);
+            var requested = (TextureFormat)format;
+            if (requireExactFormat && !SystemInfo.SupportsTextureFormat(requested)) return null;
+            var texture = new Texture2D(width, height, requested, mips, color == 0);
             try
             {
+                if (requireExactFormat && (texture.format != requested || texture.mipmapCount != mips))
+                {
+                    UnityEngine.Object.Destroy(texture);
+                    return null;
+                }
                 texture.name = "SOE distant/" + Path;
                 texture.filterMode = (FilterMode)filter;
                 texture.anisoLevel = aniso;

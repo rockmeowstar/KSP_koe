@@ -231,8 +231,10 @@ internal sealed class StockScaledTextureResidency
     {
         if (Path.GetFileName(entry.Source) == entry.Source && entry.Offset >= 0 && entry.Length > 0)
         {
-            var source = new FileInfo(Path.Combine(Application.dataPath, entry.Source));
-            if (source.Exists && source.Length - entry.Length >= entry.Offset)
+            var source = new FileInfo(Path.Combine(StockScaledTextureDefinition.DataRoot, entry.Source));
+            if (source.Exists && source.Length - entry.Length >= entry.Offset &&
+                (Application.platform == RuntimePlatform.WindowsPlayer ||
+                 SystemInfo.SupportsTextureFormat((TextureFormat)entry.Format)))
                 return true;
         }
         Debug.LogWarning(Log + "kept original texture; source range differs: " + entry.Name);

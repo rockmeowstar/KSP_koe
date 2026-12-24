@@ -4,6 +4,9 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using UnityEngine;
+#if KOE_RETOOLED
+using Koe.Rendering;
+#endif
 
 namespace WaterfallWork
 {
@@ -26,6 +29,9 @@ namespace WaterfallWork
         private const string MonoHash = "ABF482A21DA539375E32256F7694085D347DD7B25DAE741C1FDAE7345D6B6BB2";
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int Bind(IntPtr method);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int BindUnix(IntPtr method, [MarshalAs(UnmanagedType.LPUTF8Str)] string monoPath);
+        private UnixNativeLibrary unixModule;
 #else
         private const string PlayerHash = "E661981F033E2F1D32DB6E44D43C0E0C1783B4CB3115CAF393E7722673473317";
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -40,6 +46,36 @@ namespace WaterfallWork
 
         internal MaterialBatchBridge()
         {
+#if KOE_RETOOLED
+            if (Application.platform == RuntimePlatform.LinuxPlayer || Application.platform == RuntimePlatform.OSXPlayer)
+            {
+                string unixMonoPath;
+                bool mac = Application.platform == RuntimePlatform.OSXPlayer;
+                string name = mac ? "macOS/libKoeWaterfallBatch.dylib" : "Linux-x64/libKoeWaterfallBatch.so";
+                string pluginPath = Path.Combine(KSPUtil.ApplicationRootPath,
+                    "GameData/KerbalOverEngineering/PluginData/Native/Waterfall", name);
+                if (!File.Exists(pluginPath)) throw new NotSupportedException("The Retooled Unix material batch library is missing.");
+                VerifyUnixPlayer(mac, out unixMonoPath);
+                var setter = RequireInjectedSetter();
+                getPtr = BindCachedPointer();
+                unixModule = UnixNativeLibrary.Load(pluginPath, mac);
+                if (unixModule == null) throw new NotSupportedException("Could not load the Retooled Unix material batch library.");
+                try
+                {
+                    var bind = unixModule.Export<BindUnix>("BindWaterfallMaterialBatchUnix");
+                    if (bind(setter.MethodHandle.Value, unixMonoPath) != 1)
+                        throw new NotSupportedException("The Unix Mono player did not resolve the material internal call.");
+                    apply = unixModule.Export<ApplyBatch>("WriteWaterfallMaterialBatch");
+                    VerifyMaterialWrites();
+                }
+                catch
+                {
+                    Dispose();
+                    throw;
+                }
+                return;
+            }
+#endif
             string player = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UnityPlayer.dll");
             if (!Matches(player, PlayerHash))
                 throw new InvalidOperationException("UnityPlayer.dll does not match the native batch ABI");
@@ -50,17 +86,12 @@ namespace WaterfallWork
             string core = Digest(typeof(Material).Assembly.Location);
             if ((core != CoreHash && core != StableCoreHash) || !Matches(mono, MonoHash))
                 throw new InvalidOperationException("The Unity material bindings or Mono runtime have changed.");
-            var injected = typeof(Material).GetMethod("SetFloatImpl_Injected", BindingFlags.Static | BindingFlags.NonPublic,
-                null, new[] { typeof(IntPtr), typeof(int), typeof(float) }, null);
-            if (injected == null || injected.ReturnType != typeof(void) ||
-                (injected.GetMethodImplementationFlags() & MethodImplAttributes.InternalCall) == 0)
-                throw new MissingMethodException("UnityEngine.Material", "SetFloatImpl_Injected");
+            var injected = RequireInjectedSetter();
             string plugin = Path.Combine(directory, "WaterfallMaterialBatch.Unity6.koedata");
 #else
             string plugin = Path.Combine(directory, "WaterfallMaterialBatch.bin");
 #endif
-            var cachedPtr = typeof(UnityEngine.Object).GetMethod("GetCachedPtr", BindingFlags.Instance | BindingFlags.NonPublic);
-            getPtr = (Func<UnityEngine.Object, IntPtr>)Delegate.CreateDelegate(typeof(Func<UnityEngine.Object, IntPtr>), cachedPtr);
+            getPtr = BindCachedPointer();
             module = LoadLibrary(plugin);
             if (module == IntPtr.Zero)
                 throw new InvalidOperationException("Unable to load isolated material batch: " + Marshal.GetLastWin32Error());
@@ -90,6 +121,12 @@ namespace WaterfallWork
             return Digest(path) == expected;
         }
 
+        private static Func<UnityEngine.Object, IntPtr> BindCachedPointer()
+        {
+            var cachedPtr = typeof(UnityEngine.Object).GetMethod("GetCachedPtr", BindingFlags.Instance | BindingFlags.NonPublic);
+            return (Func<UnityEngine.Object, IntPtr>)Delegate.CreateDelegate(typeof(Func<UnityEngine.Object, IntPtr>), cachedPtr);
+        }
+
         private static string Digest(string path)
         {
             using (var stream = File.OpenRead(path))
@@ -98,6 +135,49 @@ namespace WaterfallWork
         }
 
 #if KOE_RETOOLED
+        private static MethodInfo RequireInjectedSetter()
+        {
+            var injected = typeof(Material).GetMethod("SetFloatImpl_Injected", BindingFlags.Static | BindingFlags.NonPublic,
+                null, new[] { typeof(IntPtr), typeof(int), typeof(float) }, null);
+            if (injected == null || injected.ReturnType != typeof(void) ||
+                (injected.GetMethodImplementationFlags() & MethodImplAttributes.InternalCall) == 0)
+                throw new MissingMethodException("UnityEngine.Material", "SetFloatImpl_Injected");
+            return injected;
+        }
+
+        private static void VerifyUnixPlayer(bool mac, out string mono)
+        {
+            if (IntPtr.Size != 8) throw new NotSupportedException("Retooled material batching requires a 64-bit player.");
+            string core = typeof(Material).Assembly.Location;
+            if (!mac)
+            {
+                mono = Path.Combine(Application.dataPath, "MonoBleedingEdge/x86_64/libmonobdwgc-2.0.so");
+                string player = Path.Combine(KSPUtil.ApplicationRootPath, "UnityPlayer.so");
+                if (Matches(core, "41130529A25AD5C62C607334281F7FAC82444705D74E99912F817733718A3652") &&
+                    Matches(player, "F2C7961C7EBC16605C13AECCAC7DCF09ADC16D79A48162B450964339B34933BC") &&
+                    Matches(mono, "41BB9238E50281D8D7349490485B720FB16ECA328BA3300AE9E268DFBC8B35B8")) return;
+            }
+            else
+            {
+                var bundle = new DirectoryInfo(Application.dataPath);
+                if (bundle.Name == "Data" && bundle.Parent != null && bundle.Parent.Name == "Resources")
+                    bundle = bundle.Parent.Parent;
+                if (bundle == null || bundle.Name != "Contents")
+                    throw new NotSupportedException("The Retooled application bundle is missing.");
+                string frameworks = Path.Combine(bundle.FullName, "Frameworks");
+                mono = Path.Combine(frameworks, "libmonobdwgc-2.0.dylib");
+                if (Matches(core, "30351F87BE36BBD422CB83B8336AB66177EC4D59A1D7FF7F7154F5A4F030184B"))
+                {
+                    string player = Digest(Path.Combine(frameworks, "UnityPlayer.dylib"));
+                    if (player == "3415CF065E86C336D7865F6E6B202A9BD3641F7F1F5FCE16EDF3C59962D6DE6B" &&
+                        Matches(mono, "9996353833F763A69C20A55BAB79442ACAFEEFD586AFCC49F72452F7C127A471")) return;
+                    if (player == "2D8367FDB1FC17B14B57250B51D7E0202EE1343E6C8DD020E2A18FF6C230C1FC" &&
+                        Matches(mono, "54C84DB702960987ED4B8EC4868200EF51EA1FC89D055BFE0642D7585753D9CD")) return;
+                }
+            }
+            throw new NotSupportedException("Retooled's Unix player, material binding or Mono identity differs from the reviewed stable distribution.");
+        }
+
         private void VerifyMaterialWrites()
         {
             var shader = Shader.Find("KSP/Bumped Specular");
@@ -137,6 +217,13 @@ namespace WaterfallWork
 
         public void Dispose()
         {
+#if KOE_RETOOLED
+            if (unixModule != null)
+            {
+                unixModule.Dispose();
+                unixModule = null;
+            }
+#endif
             if (module == IntPtr.Zero) return;
             FreeLibrary(module);
             module = IntPtr.Zero;

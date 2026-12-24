@@ -33,7 +33,7 @@ namespace PngPipelineFix
         static bool initialized, stopped;
         static int next, residents, consumedBefore;
         static long reserved;
-        public static readonly int Window = KerbalOverEngineering.Options.LoadingResources.Current.DecodeWindow;
+        public static readonly int Window = Budget > 0 ? KerbalOverEngineering.Options.LoadingResources.Current.DecodeWindow : 0;
         public static readonly long QueueWindow = Window;
         public static long Uses, ReadyAtUse, Started, Fallback, PeakResident, PeakReserved;
         static void Init()

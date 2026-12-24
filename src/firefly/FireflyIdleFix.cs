@@ -103,7 +103,11 @@ namespace FireflyIdleFix
                     StockTrailGate.Bind(harmony);
                 }
                 nativeDepthInstalled = nativeDepth && NativeDepth.Bind(harmony);
-                depthInstalled = !nativeDepth && (depth || depthBudget) && DepthLighting.Bind(harmony, depthBudget);
+                bool unixDepth = nativeDepth && DepthLighting.SupportsUnixDepth() &&
+                    Environment.GetEnvironmentVariable("KOE_UNIX_FIREFLY_DEPTH") == "1" &&
+                    Matches(typeof(AtmoFxModule).Assembly.Location, Firefly106Sha);
+                depthInstalled = !nativeDepthInstalled && ((!nativeDepth && (depth || depthBudget)) || unixDepth) &&
+                    DepthLighting.Bind(harmony, depthBudget);
                 if (depthInstalled)
                     StartCoroutine(DepthLighting.EndFrames());
                 DontDestroyOnLoad(gameObject);
