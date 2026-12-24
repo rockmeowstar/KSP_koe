@@ -29,6 +29,7 @@ The installed EVE, Firefly and Deferred shader bundles contain D3D11 and OpenGL 
 | Windows routing, archive and memory mapping checks | 4,195 passed in .NET and Unity Mono |
 | Linux routing, archive and memory mapping checks | 4,190 passed in .NET and Unity Mono |
 | Windows-only data skipped during Unix staging | 2.207 MiB in the stock lane and 1.913 MiB in Retooled stable |
+| Cold staging and warm repair of the complete ZIP | Stock 48 and Retooled stable 11 selected plugins under each Unix route. Windows simulation selected 53 and 13. All six cases repaired the intentionally corrupted DLL |
 | Stock loader budgets in a real Unity Mono Linux process with a 768 MiB cgroup limit | Reservation caps of 24 MiB for PNG, 6 MiB for DDS and 6 MiB for PQS |
 | Parallax preflight reads avoided for the default profile | 20.18 MiB of rewritten-block checks. Each emitted mip still has its own exact digest check. |
 | Vulkan repeated binds, median of 15 runs with counters disabled | 18.950 to 1.015 ms |
