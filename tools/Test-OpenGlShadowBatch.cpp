@@ -137,6 +137,7 @@ int main(int argc, char** argv)
         EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT, EGL_NONE};
     const auto context = eglCreateContext(display, config, EGL_NO_CONTEXT, attributes);
     Require(context != EGL_NO_CONTEXT && eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context), "No GL context");
+    std::cout << "OpenGL renderer: " << glGetString(GL_RENDERER) << '\n';
 
     if (argc == 4) VerifyPointLights(argv[3]);
 

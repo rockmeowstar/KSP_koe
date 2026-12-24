@@ -1,26 +1,28 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+VkShaderModule ReadVulkanShaderModule(VkDevice device, const char* path)
+{
+    std::ifstream input(path, std::ios::binary | std::ios::ate);
+    Require(input.good() && input.tellg() > 0 && input.tellg() % 4 == 0, "Invalid shader fixture");
+    std::vector<std::uint32_t> code(static_cast<std::size_t>(input.tellg()) / 4);
+    input.seekg(0);
+    Require(static_cast<bool>(input.read(reinterpret_cast<char*>(code.data()), code.size() * 4)), "Shader read failed");
+    VkShaderModuleCreateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    info.pCode = code.data();
+    info.codeSize = code.size() * 4;
+    VkShaderModule result{};
+    Check(vkCreateShaderModule(device, &info, nullptr, &result));
+    return result;
+}
+
 void RenderVertexPixels(VkPhysicalDevice physical, VkDevice device, VkQueue queue, VkCommandBuffer command,
                         VkBuffer vertices, const char* vertexPath, const char* fragmentPath)
 {
     constexpr std::uint32_t width = 16, height = 4;
     constexpr VkFormat format = VK_FORMAT_R8G8B8A8_UNORM;
     constexpr VkDeviceSize pixelBytes = width * height * 4;
-    const auto module = [=](const char* path) {
-        std::ifstream input(path, std::ios::binary | std::ios::ate);
-        Require(input.good() && input.tellg() > 0 && input.tellg() % 4 == 0, "Invalid shader fixture");
-        std::vector<std::uint32_t> code(static_cast<std::size_t>(input.tellg()) / 4);
-        input.seekg(0);
-        Require(static_cast<bool>(input.read(reinterpret_cast<char*>(code.data()), code.size() * 4)), "Shader read failed");
-        VkShaderModuleCreateInfo info{};
-        info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-        info.pCode = code.data();
-        info.codeSize = code.size() * 4;
-        VkShaderModule result{};
-        Check(vkCreateShaderModule(device, &info, nullptr, &result));
-        return result;
-    };
     const auto memory = [=](VkMemoryRequirements required, VkMemoryPropertyFlags flags) {
         VkPhysicalDeviceMemoryProperties properties{};
         vkGetPhysicalDeviceMemoryProperties(physical, &properties);
@@ -70,7 +72,8 @@ void RenderVertexPixels(VkPhysicalDevice physical, VkDevice device, VkQueue queu
     auto readbackMemory = memory(required, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     Check(vkBindBufferMemory(device, readback, readbackMemory, 0));
 
-    auto vertexShader = module(vertexPath), fragmentShader = module(fragmentPath);
+    auto vertexShader = ReadVulkanShaderModule(device, vertexPath);
+    auto fragmentShader = ReadVulkanShaderModule(device, fragmentPath);
     VkPipelineShaderStageCreateInfo stages[2]{};
     for (auto& stage : stages)
     {

@@ -11,6 +11,9 @@ void VerifyPointLights(const std::string& shaderDirectory)
     constexpr std::array<int, 7> sizes{3, 6, 4, 21, 6, 8, 22};
     constexpr std::array<int, 7> starts{0, 3, 9, 13, 34, 40, 48};
     constexpr Color identity[]{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
+    GLint available{};
+    glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE, &available);
+    Require(available >= 16 * 1024, "OpenGL fixture cannot test the 16 KiB bank");
 
     GLuint fbo{}, target{}, sources[5]{}, buffers[10]{}, vao{};
     glGenFramebuffers(1, &fbo);
@@ -68,8 +71,6 @@ void VerifyPointLights(const std::string& shaderDirectory)
         record[45][2] = 1.0f;
         record[47][1] = 1.0f;
     }
-    glBindBuffer(GL_UNIFORM_BUFFER, buffers[7]);
-    glBufferData(GL_UNIFORM_BUFFER, sizeof(bank), bank.data(), GL_STATIC_DRAW);
     const auto textures = [](GLuint program) {
         glUseProgram(program);
         for (int i = 0; i < 5; ++i)
@@ -84,7 +85,6 @@ void VerifyPointLights(const std::string& shaderDirectory)
     {
         const auto prefix = shaderDirectory + "/" + name;
         const auto serial = Link((prefix + "-vs.source.glsl").c_str(), (prefix + "-ps.source.glsl").c_str());
-        const auto batched = Link((prefix + "-vs.glsl").c_str(), (prefix + "-ps.glsl").c_str());
         textures(serial);
         for (unsigned i = 0; i < sizes.size(); ++i)
         {
@@ -105,31 +105,49 @@ void VerifyPointLights(const std::string& shaderDirectory)
             }
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
         }
-        Image expected{}, actual{};
+        Image expected{};
         glReadPixels(0, 0, w, h, GL_RGBA, GL_FLOAT, expected.data());
-        textures(batched);
-        const auto block = glGetUniformBlockIndex(batched, "cb4096_struct");
-        Require(block != GL_INVALID_INDEX, "Missing instanced point-light bank");
-        glUniformBlockBinding(batched, block, 7);
-        glBindBufferBase(GL_UNIFORM_BUFFER, 7, buffers[7]);
-        glClear(GL_COLOR_BUFFER_BIT);
-        glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr, lightCount);
-        glReadPixels(0, 0, w, h, GL_RGBA, GL_FLOAT, actual.data());
-
-        Require(glGetError() == GL_NO_ERROR, "OpenGL error while rendering point lights");
-        unsigned illuminated = 0;
-        for (std::size_t i = 0; i < expected.size(); ++i)
+        for (const bool compact : {false, true})
         {
-            for (std::size_t channel = 0; channel < 4; ++channel)
-                Require(std::isfinite(expected[i][channel]) && expected[i][channel] == actual[i][channel],
-                    "Instanced point-light raster differs from the original serial draws");
-            if (expected[i][0] > 0.0f) ++illuminated;
+            const GLsizei batch = compact ? 8 : 32;
+            if (available < static_cast<GLint>(batch * sizeof(Record))) continue;
+            const std::string suffix = compact ? ".small.glsl" : ".glsl";
+            const auto batched = Link((prefix + "-vs" + suffix).c_str(), (prefix + "-ps" + suffix).c_str());
+            textures(batched);
+            const auto block = glGetUniformBlockIndex(batched, "cb4096_struct");
+            Require(block != GL_INVALID_INDEX, "Missing instanced point-light bank");
+            GLint formatBytes{};
+            glGetActiveUniformBlockiv(batched, block, GL_UNIFORM_BLOCK_DATA_SIZE, &formatBytes);
+            Require(formatBytes == static_cast<GLint>(batch * sizeof(Record)), "Incorrect point-light bank size");
+            glUniformBlockBinding(batched, block, 7);
+            glBindBufferBase(GL_UNIFORM_BUFFER, 7, buffers[7]);
+            glBufferData(GL_UNIFORM_BUFFER, formatBytes, nullptr, GL_DYNAMIC_DRAW);
+            glClear(GL_COLOR_BUFFER_BIT);
+            int draws = 0;
+            for (int start = 0; start < lightCount; start += batch)
+            {
+                const auto count = std::min(batch, lightCount - start);
+                glBufferSubData(GL_UNIFORM_BUFFER, 0, count * sizeof(Record), bank.data() + start);
+                glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr, count);
+                ++draws;
+            }
+            Image actual{};
+            glReadPixels(0, 0, w, h, GL_RGBA, GL_FLOAT, actual.data());
+            Require(glGetError() == GL_NO_ERROR, "OpenGL error while rendering point lights");
+            unsigned illuminated = 0;
+            for (std::size_t i = 0; i < expected.size(); ++i)
+            {
+                for (std::size_t channel = 0; channel < 4; ++channel)
+                    Require(std::isfinite(expected[i][channel]) && expected[i][channel] == actual[i][channel],
+                        "Instanced point-light raster differs from the original serial draws");
+                if (expected[i][0] > 0.0f) ++illuminated;
+            }
+            Require(illuminated > 1000, "Fixture must contain lit geometry");
+            std::cout << name << " (" << formatBytes / 1024 << " KiB bank): " << lightCount << " draws -> " << draws
+                      << ", " << expected.size() << " equal RGBA pixels, " << illuminated << " illuminated\n";
+            glDeleteProgram(batched);
         }
-        Require(illuminated > 1000, "Fixture must contain lit geometry");
-        std::cout << name << ": " << lightCount << " draws -> 1, " << expected.size() << " equal RGBA pixels, "
-                  << illuminated << " illuminated\n";
         glDeleteProgram(serial);
-        glDeleteProgram(batched);
     }
 
     glDisable(GL_BLEND);

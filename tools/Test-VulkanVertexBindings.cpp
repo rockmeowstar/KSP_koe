@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <string>
 #include <vector>
 
 namespace
@@ -27,6 +28,7 @@ void Require(bool condition, const char* message)
 }
 
 #include "fixtures/VulkanVertexPixels.h"
+#include "fixtures/VulkanDrawBatchPipelines.h"
 }
 
 int main(int argc, char** argv)
@@ -77,9 +79,14 @@ int main(int argc, char** argv)
     const char* vertexFixture = std::getenv("KOE_VERTEX_SPV");
     const char* fragmentFixture = std::getenv("KOE_FRAGMENT_SPV");
     const bool verifyPixels = vertexFixture && fragmentFixture;
+    const char* batchFixture = std::getenv("KOE_DRAW_BATCH_SPV_DIRECTORY");
     VkPhysicalDeviceVulkan13Features features{};
     features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
-    features.dynamicRendering = verifyPixels ? VK_TRUE : VK_FALSE;
+    features.dynamicRendering = (verifyPixels || batchFixture) ? VK_TRUE : VK_FALSE;
+    VkPhysicalDeviceVulkan11Features shaderFeatures{};
+    shaderFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
+    shaderFeatures.shaderDrawParameters = VK_TRUE;
+    if (batchFixture) features.pNext = &shaderFeatures;
     deviceInfo.pNext = &features;
     VkDevice device{};
     Check(vkCreateDevice(physical, &deviceInfo, nullptr, &device));
@@ -210,6 +217,12 @@ int main(int argc, char** argv)
         }
     }
     if (verifyPixels) RenderVertexPixels(physical, device, queue, primary, vertex, vertexFixture, fragmentFixture);
+    if (batchFixture)
+    {
+        const auto uniformLimit = std::getenv("KOE_TEST_SMALL_UNIFORM_LIMIT")
+            ? 16u * 1024u : properties.limits.maxUniformBufferRange;
+        VerifyVulkanDrawBatchPipelines(device, batchFixture, uniformLimit);
+    }
     if (layer && verifyPixels && (std::getenv("KOE_VK_BINDINGS_COUNTERS") || audit))
     {
         const auto readPushes = reinterpret_cast<void(*)(std::uint64_t*)>(dlsym(module, "KoeReadPushConstants"));
