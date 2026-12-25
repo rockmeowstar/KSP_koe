@@ -51,6 +51,10 @@ $textureLoader = Join-Path $ModdedGameData 'KSPTextureLoader/Plugins/KSPTextureL
 Build 'StockOverEngineering.ParallaxResidency.dll.bin' $files 'SOE_PARALLAX_RELEASE,KOE_SHARED_STOCK' `
     @("/r:$parallax", "/r:$textureLoader", "/r:$Output/KOE.StockTextureResidency.dll")
 
+$occlusion = 'stock-features/thermal-corner-projection-avx2'
+Build 'OcclusionProjectFeature.dll.bin' @("$root/src/$occlusion/OcclusionProjectFeature.cs",
+    "$root/src/$occlusion/NativeOcclusionProject.cs", "$root/src/$occlusion/OcclusionRotationPlane.cs",
+    "$root/src/rendering/UnixNativeLibrary.cs")
 Build 'VertexBindingsFeature.dll.bin' @("$root/src/stock-features/validated/VertexBindingsFeature.cs",
     "$root/src/rendering/UnixNativeLibrary.cs")
 

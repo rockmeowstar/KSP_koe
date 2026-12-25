@@ -28,14 +28,14 @@ public static class OcclusionProjectFeature
         if (target == null || Harmony.GetPatchInfo(target) != null)
             return "Stock occlusion projection unavailable or already owned";
         native = NativeOcclusionProject.Load(Environment.GetEnvironmentVariable("KOE_STOCK_NATIVE_FEATURE"));
-        if (native == null) return "AVX2 projection backend unavailable";
+        if (native == null) return "No compatible native projection kernel";
         harmony = new Harmony(Owner);
         var own = typeof(OcclusionProjectFeature);
         harmony.Patch(target, prefix: new HarmonyMethod(own, "Begin"), postfix: new HarmonyMethod(own, "End"));
         return "Installed";
     }
 
-    public static string Backend() { return "AVX2 eight-corner projection with Unity Mono rounding"; }
+    public static string Backend() { return (native == null ? "Stock" : native.Backend) + " eight-corner projection with Unity Mono rounding"; }
     public static long Applications() { return applications; }
     public static long[] ReadCounters() { return new[] { sampled, elapsed, 0L, 0L }; }
     public static void SetEnabled(bool value)

@@ -1,0 +1,7 @@
+{
+    global:
+        la_version;
+        la_objopen;
+        la_symbind64;
+    local: *;
+};

@@ -12,6 +12,7 @@ namespace horizon
 struct Layout
 {
     std::string_view begin, radius, mu, endRadius, endMu, sunMu, endSunMu;
+    std::string_view viewSun = "u_xlat0.x", radiance = "u_xlat4";
 };
 
 constexpr Layout LayoutA{
@@ -23,10 +24,20 @@ constexpr Layout LayoutB{
     "u_xlat46", "u_xlat4.x", "u_xlat15", "u_xlat2.x"
 };
 
+// Capture from Unity 2019.4 Linux OpenGLCore, Scatterer depth composition.
+// This compiler rotates the dot-product registers and reuses a different
+// destination for the final non-negative radiance.
+constexpr Layout LinuxDepth{
+    "        u_xlat16.x = u_xlat7.w + (-Rg);\n", "u_xlat7.w", "u_xlat7.z",
+    "u_xlat42", "u_xlat0.y", "u_xlat0.x", "u_xlat2.x", "u_xlat1.x", "u_xlat3"
+};
+
 inline const Layout* FindLayout(std::string_view body, DigestMatches matches)
 {
     switch (body.size())
     {
+        case 69646:
+            return matches(body, "2107ce84c4f9dc5cba659bba68d55a9446d14dad0c025aff7034a2d515a66aed") ? &LinuxDepth : nullptr;
         case 69870:
             return matches(body, "743814e064ede2bd3c56f8fc39a3680eb28f6bddfc325902ee6d250bb3db078b") ? &LayoutA : nullptr;
         case 72463:
@@ -69,13 +80,13 @@ inline bool TemporaryCopies(const std::string& source, const std::string& lookup
 
 inline bool PatchHorizonSeam(std::string& source, DigestMatches matches)
 {
-    constexpr std::string_view firstUniform = "uniform \tvec3 _WorldSpaceCameraPos;\n";
-    constexpr std::string_view output = "        u_xlat4 = max(u_xlat2, vec4(0.0, 0.0, 0.0, 0.0));\n";
-    const auto body = source.find(firstUniform);
+    const auto body = source.find(CameraUniform);
     const auto end = source.rfind("\n}\n");
     if (body == source.npos || end == source.npos || end < body) return false;
     const auto* geometry = horizon::FindLayout(std::string_view(source).substr(body, end + 3 - body), matches);
     if (!geometry) return false;
+    const auto output = "        " + std::string(geometry->radiance) +
+        " = max(u_xlat2, vec4(0.0, 0.0, 0.0, 0.0));\n";
     const auto first = source.find(geometry->begin, body);
     const auto last = source.find(output, first);
     if (first == source.npos || last == source.npos || last >= end) return false;
@@ -89,7 +100,7 @@ inline bool PatchHorizonSeam(std::string& source, DigestMatches matches)
     prefix += "        float koeRayLength = " + std::string(geometry->endRadius) + " * " +
         std::string(geometry->endMu) + " - koeR * koeMu;\n";
     prefix += "        float koeSun = " + std::string(geometry->sunMu) + ";\n";
-    prefix += "        float koeNu = u_xlat0.x;\n"
+    prefix += "        float koeNu = " + std::string(geometry->viewSun) + ";\n"
               "        float koeTangentRadius = max(koeR, Rg);\n"
               "        float koeTangent = -sqrt((koeTangentRadius - Rg) * (koeTangentRadius + Rg)) / koeTangentRadius;\n"
               "        float koeWidth = 0.5 / PRECOMPUTED_SCTR_LUT_DIM.y;\n"
@@ -114,7 +125,7 @@ inline bool PatchHorizonSeam(std::string& source, DigestMatches matches)
         "        if (koeBlend) {\n"
         "            float koeWeight = clamp(0.5 + 0.5 * (koeMu - koeTangent) / koeWidth, 0.0, 1.0);\n"
         "            u_xlat2 = mix(koeLower, koeUpper, koeWeight);\n"
-        "            u_xlat4 = max(u_xlat2, vec4(0.0));\n"
+        "            " + std::string(geometry->radiance) + " = max(u_xlat2, vec4(0.0));\n"
         "        }\n");
     source.insert(first, prefix);
     return true;

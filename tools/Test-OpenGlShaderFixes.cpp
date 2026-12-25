@@ -59,7 +59,7 @@ void Test(PFNGLSHADERSOURCEPROC setSource, GLuint shader, const std::string& sou
 
 int main(int argc, char** argv)
 {
-    Require(argc == 8, "Usage: Test-OpenGlShaderFixes <layer.so> <two wet fragments> <four horizon fragments>");
+    Require(argc >= 8, "Usage: Test-OpenGlShaderFixes <layer.so> <two wet fragments> <four or more horizon fragments>");
     const auto open = Resolve<PFNEGLGETPLATFORMDISPLAYEXTPROC>("eglGetPlatformDisplayEXT");
     const auto display = open(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr);
     Require(display != EGL_NO_DISPLAY && eglInitialize(display, nullptr, nullptr), "Could not initialize Mesa EGL");
@@ -117,17 +117,23 @@ int main(int argc, char** argv)
         Test(setSource, shader, source, signature, false);
         enable(1);
         Test(setSource, shader, source, signature, true);
+        // Compare the exported bundle spelling and UnityPlayer's no-LF input.
+        auto other = source;
+        if (other.back() == '}') other.push_back('\n');
+        else if (other.size() >= 2 && other[other.size() - 2] == '}' && other.back() == '\n') other.pop_back();
+        else Require(false, "Unexpected Unity shader terminator");
+        Test(setSource, shader, other, signature, true);
         const auto change = source.find("u_xlat", source.find("void main()"));
         Require(change != source.npos, "Missing fragment slope variable");
         source.insert(change, " ");
         Test(setSource, shader, source, signature, false);
         destroy(shader);
     }
-    Require(wetReplacements() == 2 && horizonReplacements() == 4, "Unexpected variant replacement count");
+    Require(wetReplacements() == 4 && horizonReplacements() == static_cast<unsigned>(2 * (argc - 4)), "Unexpected variant replacement count");
     if (fixture) dlclose(fixture);
     dlclose(module);
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroyContext(display, context);
     eglTerminate(display);
-    std::puts("PASS: two wet-surface and four horizon variants compile; disabled and changed sources remain original.");
+    std::puts("PASS: wet-surface and horizon variants compile; disabled and changed sources remain original.");
 }

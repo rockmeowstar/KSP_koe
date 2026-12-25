@@ -27,11 +27,41 @@ internal sealed class NativeOcclusionProject
     unsafe delegate int Project(Matrix4x4* matrix, Vector3* axis, OcclusionRotationPlane* plane, Vector3* corners,
         Vector3* points, float* dots, Result* result);
     readonly Project kernel;
+    // Keep the module referenced while Harmony can call the delegate.
+    readonly Koe.Rendering.UnixNativeLibrary module;
 
-    NativeOcclusionProject(Project kernel) { this.kernel = kernel; }
+    NativeOcclusionProject(Project kernel, Koe.Rendering.UnixNativeLibrary module = null)
+    {
+        this.kernel = kernel;
+        this.module = module;
+    }
+
+    internal string Backend { get { return module == null ? "AVX2" : "Unix SIMD"; } }
+
+    static NativeOcclusionProject LoadUnix(bool mac)
+    {
+        string file = mac ? "macOS/libKoeOcclusionProject.dylib" : "Linux-x64/libKoeOcclusionProject.so";
+        string library = Path.Combine(KSPUtil.ApplicationRootPath,
+            "GameData/KerbalOverEngineering/PluginData/Native/Occlusion", file);
+        if (!File.Exists(library)) return null;
+        var handle = Koe.Rendering.UnixNativeLibrary.Load(library, mac);
+        if (handle == null) return null;
+        try
+        {
+            return new NativeOcclusionProject(handle.Export<Project>("koe_project_occlusion_cube"), handle);
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
 
     internal static NativeOcclusionProject Load(string path)
     {
+        if (IntPtr.Size == 8 && (Application.platform == RuntimePlatform.LinuxPlayer ||
+            Application.platform == RuntimePlatform.OSXPlayer))
+            return LoadUnix(Application.platform == RuntimePlatform.OSXPlayer);
         if (String.IsNullOrEmpty(path) || Environment.OSVersion.Platform != PlatformID.Win32NT ||
             IntPtr.Size != 8 || !IsProcessorFeaturePresent(40)) return null;
         IntPtr handle = LoadLibrary(Path.GetFullPath(path));

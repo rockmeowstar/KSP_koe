@@ -14,4 +14,13 @@ else()
     target_compile_features(KoeGlAudit PRIVATE cxx_std_17)
     set_target_properties(KoeGlAudit PROPERTIES CXX_VISIBILITY_PRESET hidden)
     target_link_libraries(KoeGlAudit PRIVATE ${CMAKE_DL_LIBS})
+    # Unity supplies its own C++ allocator. Preloading another allocator can
+    # make Mesa free objects through a different runtime than the one creating them.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        foreach(adapter IN ITEMS KoeOpenGl KoeGlAudit)
+            set(exports "${CMAKE_CURRENT_SOURCE_DIR}/${adapter}.map")
+            target_link_options(${adapter} PRIVATE "LINKER:--version-script=${exports},--exclude-libs,ALL")
+            set_property(TARGET ${adapter} APPEND PROPERTY LINK_DEPENDS "${exports}")
+        endforeach()
+    endif()
 endif()

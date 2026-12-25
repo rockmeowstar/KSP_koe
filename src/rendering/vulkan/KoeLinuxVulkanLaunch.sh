@@ -29,4 +29,7 @@ fi
 KOE_VK_BINDINGS_LAYER="$library"
 export VK_INSTANCE_LAYERS KOE_VK_BINDINGS_LAYER
 cd -- "$game"
-exec "$game/KSP.x86_64" -force-vulkan "$@"
+# A working Vulkan loader does not imply the player shipped Vulkan shaders.
+# Let Unity select its built-in renderer. An explicitly verified build can
+# still request -force-vulkan as a normal command-line argument.
+exec "$game/KSP.x86_64" "$@"

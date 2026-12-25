@@ -7,12 +7,12 @@
 namespace koe
 {
 using DigestMatches = bool (*)(std::string_view, std::string_view);
+inline constexpr std::string_view CameraUniform = "uniform \tvec3 _WorldSpaceCameraPos;\n";
 
 inline bool PatchWetSurface(std::string& source, DigestMatches matches)
 {
-    constexpr std::string_view firstUniform = "uniform \tvec3 _WorldSpaceCameraPos;\n";
     constexpr std::string_view reconstruct = "    u_xlat0.xyz = u_xlat0.xyz / u_xlat0.www;\n";
-    const auto start = source.find(firstUniform);
+    const auto start = source.find(CameraUniform);
     const auto end = source.rfind("\n}\n");
     if (start == source.npos || end == source.npos || end < start) return false;
     const auto body = std::string_view(source).substr(start, end + 3 - start);

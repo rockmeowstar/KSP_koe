@@ -1,8 +1,45 @@
 # KOE 0.18.3 Unix rendering candidate
 
+## Docker player checks, 25 December 2026
+
+The local r10 archive has 794 ZIP entries. All 701 runtime manifest rows verified after extraction. This is a side-branch candidate for testing. The published 0.18.3 archive is the input to the candidate packer.
+
+The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280×720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
+
+| Check | Observation |
+| --- | --- |
+| OpenGL startup | The previous libraries exported C++ runtime symbols and the player aborted in the Mesa LLVM compiler. The isolated exports passed the menu, pad and flight checks. Check the **packaged** libraries with `sh tools/Test-LinuxRenderingExports.sh <PluginData/Native>` to catch regressions from manual builds. |
+| Vulkan launcher | A Vulkan loader was present but the local player data had no Vulkan shader set. Forcing the API failed during engine initialization. The launcher now lets the player select a supported renderer. Use `-force-vulkan` explicitly only with compatible player builds. The KSP smoke run fell back to OpenGL. |
+| Vulkan rendering | A separate Linux Unity 6 test player rendered the same grid in plain Vulkan, layer-only Vulkan, optimized Vulkan and adapted OpenGL. All 307,200 RGBA pixels agreed. The layer observed no duplicate binds in this particular scene. It provides an integration check, not a frame-rate measurement. |
+| Stock thermal projection | Linux loaded the paired features and the Unix SIMD module. The native projection passed 1,412 explicit reference comparisons at the pad and 1,380 after a diagnostic velocity change to Mach 2.07. The stock launch had no organic projection hits in the sampled interval. |
+| macOS | The universal dylib's Intel and Apple Silicon kernels passed both player capture sets in ABI emulation. Metal graphics, app signing policy and the live Apple player still require a Mac. |
+| Retooled | The Windows game assemblies called GetCurrentThread and GetFileInformationByHandle on Linux before the KOE router ran. A control without KOE reproduced the problem. Using the verified Linux native module and asset loader resolved the file call. The Windows load profiler still stopped at the thread API. Full Retooled scene coverage needs native game assemblies. |
+
+In the isolated Unity Mono replay, the median cost per eight-corner projection fell from 457.78 ns (scalar) to 57.63 ns (SIMD). Each of 50 paired samples replayed 1,380 captured inputs 20 times with alternating order. This measures only the projection kernel. Neither short flight window recorded a natural call before the explicit probe, so the replay establishes no in-game FPS gain.
+
+### Stock and visual paths
+
+The stock smoke vessel had 353 parts at load. During a separate high-speed test the harness staged the vessel and injected a 750 m/s vertical velocity after liftoff. The capture shows 345 remaining parts and Mach 2.07. Treat this as a synthetic condition. The user save was copied into the disposable filesystem. The harness never writes the source save.
+
+The modded stand mounted Harmony, ModuleManager and the following directories from the visual stand: EnvironmentalVisualEnhancements B9PartSwitch Scatterer StockScattererConfigs Shabby zzz_Deferred Waterfall StockWaterfallEffects. The original horizon classifier expected one of four compiler layouts. The player supplied a fifth shader with a different output register, different angle registers and no trailing line feed. Unity also removed the last LF from both approved EVE programs. Only the scratch copy gains the missing LF before digest comparison. Unknown bodies retain their original byte spans. The new layout has its own exact signature.
+
+The modded player's horizon counter moved from zero to one. The stand separately exercised the loaded wet-surface material's three passes on a small temporary render target. Both wet variants applied. This confirms that the adapter can replace the requested programs. It does not evaluate weather appearance or every camera angle. Six reference programs and the new live horizon variant compiled under Mesa both with and without their final LF. Changed and disabled sources passed through. The test also checks output from direct GL procedure resolution.
+
+For the offline CPU check the captured 1,380 projections were replayed through the Linux Unity Mono host. In 50 alternating pairs of 20 passes the scalar C# reference took a median of 457.78 ns per projection and the managed-to-native SIMD route took 57.63 ns. The median paired ratio was 7.93. Each comparison includes the managed-to-native call. This ratio describes one kernel against a scalar reference. An in-game FPS change cannot be inferred because the direct stock gameplay counter was zero in the sampled interval.
+
+The modded run without KOE and the r10 run both captured the 353-part vehicle. Both kept the same dark tank appearance on this software-rendered Deferred stack. Neither logged a managed exception before the flight capture. Both reported a CrewHatchController UI exception during direct application shutdown. Four add-on binding errors and the missing audio device were also visible on the stand. The graphics scene uses a disposable user profile without sound.
+
+### Replaying the checks
+
+For a graphics-only test, copy `tools/fixtures/UnixGraphicsScene.cs` into an empty Unity project with Linux Mono support. Run the batch editor entry point `BuildUnixGraphicsScene.Build`, put the staged KOE GameData beside the disposable player and use `tools/fixtures/Test-UnixGraphicsPlayer.sh` under X11. The test selects device 0 explicitly for software Vulkan. Its output checker requires Pillow. This fixture stays outside the mod ZIP.
+
+For the KSP scene test compile `tools/fixtures/UnixKspSceneSmoke.cs` against the stand's game and Unity assemblies. Install it only in the isolated copy. Set `KOE_OFFLINE_STAND_LOG` to a fresh writable directory. The probe captures the menu and exits. To enter flight, provide a disposable single-vessel save at `saves/KoeUnixSmoke/persistent.sfs` and set `KOE_OFFLINE_STAND_FLIGHT=1`. If EVE is installed, `KOE_OFFLINE_STAND_WET=1` requests the wet-surface material probe. The optional `KOE_OFFLINE_STAND_LAUNCH=1` activates the next stage. Adding `KOE_OFFLINE_STAND_MACH=1` requests a 750 m/s upward velocity on that test vessel. Inspect the recorded speed and Mach value before classifying the result.
+
+Set `KOE_OFFLINE_STAND_CORNERS=1` to replay four axes per live part using independent bounds objects. The first pass uses the stock implementation and validates the shadow calculation. The second uses the SIMD kernel. The application count logged before both passes is the gameplay diagnostic. Build `tools/fixtures/UnixOcclusionTest.cpp` with C++17, assertions and `-ffp-contract=off` and pass the resulting executable `corners.bin`. On MSVC use `/arch:AVX2 /fp:strict`. For a universal macOS library, use `python3 tools/fixtures/Test-MacOcclusion.py libKoeOcclusionProject.dylib corners.bin` with Unicorn 2. The emulation checks the leaf function and both output layouts, with a test stack guard. No Apple OS or graphics services run in this test.
+
 The candidate extends the retail 1.12.5 and Retooled 1.13 stable lanes. The release archive and the reviewed Retooled RC payload are preserved. The experiments use isolated managed-runtime hosts, Unity's batch shader compiler, and Mesa software rendering.
 
-The local `KerbalOverEngineering-0.18.3-unix-r6.zip` candidate passed integrity checks for all 792 entries and all 701 runtime index rows. Its SHA-256 is `7f16c1cd4ed5d6efe7e288e96732a6c113b1f9d35f836b8b04467461c5b7119b`.
+The r6 archive below is retained as the pre-player baseline. The current candidate also includes native Linux and macOS occlusion kernels and isolated ELF exports.
 
 ## Compatibility
 
@@ -56,7 +93,7 @@ Each ring passed over 22 million exact texel comparisons, including tile borders
 
 ## Candidate entry points
 
-Use the ordinary launch for the managed texture paths. The optional Linux x64 shell launchers select OpenGL or Vulkan for their respective adapters. OpenGL is the renderer to evaluate with the visual mod bundles inspected here. The Vulkan launcher is for stock or mod stacks with Vulkan-compatible shaders. It selects the layer only for that process. `KOE_VK_PUSH_CONSTANTS=1` enables the experimental push-constant path. `KOE_RETOOLED_WATERFALL_NATIVE_BATCH=1` enables the optional Waterfall batch for reviewed Retooled builds.
+Use the ordinary launch for the managed texture paths. The optional OpenGL launcher requests OpenGL Core. The Linux Vulkan launcher registers the layer and lets Unity choose a supported API. OpenGL is the renderer to evaluate with the visual mod bundles inspected here. The Vulkan launcher is for stock or mod stacks with Vulkan-compatible shaders. It selects the layer only for that process. `KOE_VK_PUSH_CONSTANTS=1` enables the experimental push-constant path. `KOE_RETOOLED_WATERFALL_NATIVE_BATCH=1` enables the optional Waterfall batch for reviewed Retooled builds.
 
 Run the wrappers with `sh GameData/KerbalOverEngineering/KoeUnixOpenGlLaunch.sh` or `sh GameData/KerbalOverEngineering/KoeLinuxVulkanLaunch.sh` from the game folder.
 

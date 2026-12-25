@@ -1,0 +1,9 @@
+{
+    global:
+        vkNegotiateLoaderLayerInterfaceVersion;
+        KoeReadVertexBindings;
+        KoeEnableVertexBindings;
+        KoeReadPushConstants;
+        KoeVertexBindingDevices;
+    local: *;
+};

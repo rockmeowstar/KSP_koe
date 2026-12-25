@@ -1,0 +1,13 @@
+{
+    global:
+        glShaderSource;
+        eglGetProcAddress;
+        glXGetProcAddress;
+        glXGetProcAddressARB;
+        KoeAdoptGlShaderSource;
+        KoeEnableGlWetSlope;
+        KoeGlWetSlopeReplacements;
+        KoeEnableGlHorizonSeam;
+        KoeGlHorizonReplacements;
+    local: *;
+};

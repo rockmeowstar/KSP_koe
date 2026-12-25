@@ -102,8 +102,16 @@ bool CollectSource(GLsizei count, const GLchar* const* strings, const GLint* len
         total += sizes[i];
     }
     if (total < 14572) return false;
-    output.reserve(total);
+    // Reject unrelated single-source shaders before allocating a scratch
+    // string. A uniform may straddle two spans, so keep the multi-span path.
+    if (count == 1 && std::string_view(strings[0], total).find(koe::CameraUniform) == std::string_view::npos)
+        return false;
+    output.reserve(total + 1);
     for (GLsizei i = 0; i < count; ++i) output.append(strings[i], sizes[i]);
+    // Unity 2019 strips the last LF before glShaderSource. Normalize the
+    // scratch buffer only. Unapproved shaders go to GL with the original spans.
+    if (output.size() >= 2 && output.compare(output.size() - 2, 2, "\n}") == 0)
+        output.push_back('\n');
     return true;
 }
 

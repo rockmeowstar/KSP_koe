@@ -11,6 +11,8 @@ param(
     [Parameter(Mandatory)][string] $OpenGlMacLibrary,
     [Parameter(Mandatory)][string] $WaterfallUnixLibrary,
     [Parameter(Mandatory)][string] $WaterfallMacLibrary,
+    [Parameter(Mandatory)][string] $OcclusionLinuxLibrary,
+    [Parameter(Mandatory)][string] $OcclusionMacLibrary,
     [Parameter(Mandatory)][string] $Output
 )
 
@@ -72,6 +74,7 @@ $stock = [ordered]@{
     'Plugins/StockOverEngineering.Firefly.dll' = "$StockPorts/StockOverEngineering.Firefly.dll"
     'PluginData/Payloads/StockOverEngineering.ParallaxResidency.dll.bin' = "$StockPorts/StockOverEngineering.ParallaxResidency.dll.bin"
     'PluginData/Payloads/VertexBindingsFeature.dll.bin' = "$StockPorts/VertexBindingsFeature.dll.bin"
+    'PluginData/Payloads/OcclusionProjectFeature.dll.bin' = "$StockPorts/OcclusionProjectFeature.dll.bin"
 }
 $stockDefault = [ordered]@{}
 foreach ($name in $stock.Keys) { $stockDefault[$name] = $stock[$name] }
@@ -110,6 +113,8 @@ try {
             'PluginData/Native/OpenGL/macOS/libKoeOpenGl.dylib' = $OpenGlMacLibrary
             'PluginData/Native/Waterfall/Linux-x64/libKoeWaterfallBatch.so' = $WaterfallUnixLibrary
             'PluginData/Native/Waterfall/macOS/libKoeWaterfallBatch.dylib' = $WaterfallMacLibrary
+            'PluginData/Native/Occlusion/Linux-x64/libKoeOcclusionProject.so' = $OcclusionLinuxLibrary
+            'PluginData/Native/Occlusion/macOS/libKoeOcclusionProject.dylib' = $OcclusionMacLibrary
         }
         foreach ($name in $shared.Keys) {
             $file = (Resolve-Path -LiteralPath $shared[$name]).Path

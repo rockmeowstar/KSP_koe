@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.16)
+project(KoeOcclusionProject LANGUAGES CXX)
+
+if(NOT UNIX OR NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    message(FATAL_ERROR "Use Build-Native.ps1 for the Windows AVX2 backend")
+endif()
+add_library(KoeOcclusionProject SHARED KoeOcclusionProject.cpp)
+target_compile_features(KoeOcclusionProject PRIVATE cxx_std_17)
+target_compile_options(KoeOcclusionProject PRIVATE -fno-fast-math -ffp-contract=off)
+set_target_properties(KoeOcclusionProject PROPERTIES CXX_VISIBILITY_PRESET hidden)
