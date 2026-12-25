@@ -29,10 +29,21 @@ public static class VertexBindingsFeature
     [DllImport("kernel32.dll", CharSet = CharSet.Ansi, ExactSpelling = true)]
     static extern IntPtr GetProcAddress(IntPtr module, string name);
 
+    // A Zink player reports OpenGLCore. The explicit launch and the active
+    // command stream are both required. A Vulkan-capable GPU alone proves nothing.
+    static bool ZinkRequested()
+    {
+        if (Application.platform != RuntimePlatform.LinuxPlayer ||
+            SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.OpenGLCore ||
+            Environment.GetEnvironmentVariable("KOE_VK_ZINK") != "1") return false;
+        var name = SystemInfo.graphicsDeviceName;
+        return !string.IsNullOrEmpty(name) && name.StartsWith("zink (", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string Install()
     {
         if (Application.platform == RuntimePlatform.LinuxPlayer &&
-            SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Vulkan)
+            (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Vulkan || ZinkRequested()))
             return InstallLinux();
         if (Application.platform != RuntimePlatform.WindowsPlayer || IntPtr.Size != 8 ||
             SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Direct3D11)
@@ -80,6 +91,7 @@ public static class VertexBindingsFeature
     public static string Backend()
     {
         return linuxEnable == null ? "D3D11 vertex bindings with context invalidation" :
+            ZinkRequested() ? "OpenGL via Zink: Vulkan vertex bindings scoped to recording" :
             "Vulkan vertex bindings scoped to command-buffer recording";
     }
 

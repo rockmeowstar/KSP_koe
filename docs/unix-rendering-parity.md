@@ -410,3 +410,41 @@ The two new macOS slices were cross-linked for macOS 10.15 x86_64 and 11.0 arm64
 and combined. Both exported the five existing functions. The universal library
 remains outside the player archive. Only an owner of the actual command encoder
 can enable this suppression safely.
+
+### Zink-backed flight, stock 1.12.5
+
+An additional route uses the stock GL shaders through Mesa Zink. Unity reports
+OpenGLCore, and Zink itself submits to Vulkan. The isolated player used Xvfb,
+Mesa 22.3.6 and CPU Vulkan. This does not add native Vulkan shaders to KSP.
+The diagnostic harness ran with the pre-existing launcher and an already
+loaded KOE Vulkan layer. The native receiver confirmed one supported device.
+
+The r24 stock vertex payload also recognizes the translation route when
+`KOE_VK_ZINK=1` is explicitly requested, Linux reports OpenGLCore, the device
+name identifies Zink, and the already loaded command layer confirms a reviewed
+device. Ordinary GL, Vulkan and Windows retain their existing gates. The fixture
+invoked Install and SetEnabled on the actual packaged payload before collecting
+counts. This proves the backend, not a particular settings-window action. No
+automatic driver switch, Vulkan override, or implicit system layer is installed.
+
+| Flight | Vertex bindings examined | Redundant | Forwarded | Peak RSS MiB | Flight RSS median MiB | Process CPU % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| r23 observe | 148605 | 153 | 148605 | 3641.68 | 3337.09 | 208.73 |
+| r23 direct stand toggle | 148508 | 153 | 148355 | 3622.93 | 3372.18 | 208.52 |
+| r24 managed adapter | 147722 | 152 | 147570 | 3631.34 | 3294.90 | 209.02 |
+
+All captures reached the same 1,287.59 m, 721.41 m/s and Mach 2.0734 after the
+stand's diagnostic impulse. Counts differ with actual frame counts. Only about
+0.10% of the binding commands were redundant. No FPS improvement is established.
+The frame evidence is not a bit-exact replay. No push-constant calls were observed
+in this GL translation path. No physical GPU VRAM could be sampled.
+
+For offline proof use the isolated profile sampler and the standalone
+`tools/fixtures/UnixZinkReplay.cs` addon under the Unity 2019 stock references.
+Check `glxinfo -B` for zink before the player starts. The control sets
+`KOE_VK_BINDINGS_AUDIT=1` and `KOE_OFFLINE_ZINK_WRITES=0`.
+The filtered case removes the audit flag, sets `KOE_VK_BINDINGS_COUNTERS=1`,
+`KOE_VK_ZINK=1` and `KOE_OFFLINE_ZINK_WRITES=managed`. Both use the same
+warm icon bank. Preserve log, capture and .tsv files and run
+`python tools/fixtures/check-zink-replay.py AUDIT FILTERED --managed`.
+The controller is test-only and is never put into the KOE runtime ZIP.
