@@ -4,7 +4,7 @@
 
 The local r10 archive has 794 ZIP entries. All 701 runtime manifest rows verified after extraction. This is a side-branch candidate for testing. The published 0.18.3 archive is the input to the candidate packer.
 
-The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р Р†РІР‚С›РЎС›Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р вЂ Р Р†Р вЂљРЎвЂєР РЋРЎвЂєР В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р Р†РІР‚С›РЎС›Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р вЂ Р Р†Р вЂљРЎвЂєР РЋРЎвЂєР В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћвЂ“Р В Р’В Р вЂ™Р’В Р В Р’В Р В РІР‚в„–Р В Р’В Р В РІР‚В Р В Р вЂ Р В РІР‚С™Р РЋРІР‚С”Р В Р Р‹Р РЋРІР‚С”Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р Р†РІР‚С›РЎС›Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р Р†РІР‚С›РЎС›Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†РІР‚С›РЎС›Р В Р’В Р вЂ™Р’В Р В Р’В Р В РІР‚в„–Р В Р’В Р В РІР‚В Р В Р вЂ Р В РІР‚С™Р РЋРІР‚С”Р В Р Р‹Р РЋРІР‚С”Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћСћР В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р вЂ Р Р†Р вЂљРЎвЂєР РЋРЎвЂєР В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљРІвЂћвЂ“Р В Р’В Р вЂ™Р’В Р В Р’В Р В РІР‚в„–Р В Р’В Р В Р вЂ№Р В Р вЂ Р Р†Р вЂљРЎвЂєР РЋРЎвЂє720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
+The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280×720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
 
 | Check | Observation |
 | --- | --- |
@@ -98,10 +98,11 @@ The r6 archive below is retained as the pre-player baseline. The current candida
 | EVE Wet Trees | Two reviewed OpenGL fragments compiled through Unity-style dynamic lookups | The OpenGL adapter is built for Intel and Apple Silicon. A Metal version needs compatible EVE shaders |
 | Scatterer Horizon Seam | Five reviewed OpenGL fragments compiled through Unity-style dynamic lookups | The OpenGL adapter is built for Intel and Apple Silicon. A Metal version needs compatible Scatterer shaders |
 | Firefly depth camera | Experimental managed Forward-camera path, opt-in with `KOE_UNIX_FIREFLY_DEPTH=1` | Same managed path where the renderer and the effect shaders are available |
-| SPVE ring texture tiles | Exact-mip atlas prototype compiled into a Unity AssetBundle for OpenGL and Vulkan | Unity built the Metal AssetBundle. Ring ownership integration is still required |
+| SPVE ring texture tiles | OpenGL and Vulkan player readbacks after retiring the private source, with guarded material ownership | Metal compilation only. The mod loader and shader must still be integrated on all APIs |
 | Waterfall | Managed effects and material lifetime paths. Optional native batching for the pinned Retooled stable Mono material setter | Same managed behavior and optional native batching, cross-compiled for Intel and Apple Silicon |
 | Point-light and shadow draw batching | Both D3D11 point-light variants matched their serial shaders in an OpenGL raster test and built native Vulkan pipelines. The shadow packer and portable depth shader also passed. Production integration still requires Unity draw-state tracking | Unity compiled a Metal shadow prototype and both stages of both translated point-light variants. Both production integrations still require Unity draw-state tracking |
 | Small shader constant updates | Optional Vulkan push-constant duplicate removal up to 128 bytes. Storage and mapped buffer updates still need their own path | The prototype also deduplicates inlined vertex and fragment arguments up to 128 bytes |
+| Stock part thumbnails | Opt-in managed warm replay of the stock BC3 output before decoding, tested on OpenGL | Same opt-in path on a compatible player when DXT5 is supported. Needs a physical Mac |
 | Native Unity encoder, D3D11 startup texture cache, Potato driver trim and launcher | The portable residency paths apply where eligible. These native paths remain Windows-specific | The portable residency paths apply where eligible. These native paths remain Windows-specific |
 
 The installed EVE, Firefly and Deferred shader bundles contain D3D11 and OpenGL programs. The installed Scatterer bundles provide D3D11 and OpenGL separately. Kopernicus has Vulkan and Metal programs in its corresponding platform bundles. The Retooled maintainers document the effect of missing Metal shaders on visual mods. [Retooled mod support](https://github.com/KSP1Retooled/#mod-support)
@@ -214,3 +215,63 @@ build support, set KOE_RING_FIXTURES to the directory with the two local
 level). Run the player sequentially with -force-glcore and -force-vulkan and
 -logFile pointing to glcore.log and vulkan.log respectively. Check both logs
 with `python tools/fixtures/verify-ring-player.py LOG_DIRECTORY`.
+
+### Stock 1.12.5 part thumbnail replay
+
+The Unix companion offers an opt-in warm path for the CPU PNG conversion in the
+stock loading screen. Set `KOE_UNIX_PNG_CACHE=1` before launching the player.
+It is disabled by default. The shipping Windows encoder and its DLL remain separate.
+The stock path still handles normal maps, mips, flags and any file outside the
+stock `Squad/Parts/@thumbs` directory. The accepted suffix is `_icon` plus an optional
+digit and .png. The bank stores only the original readable 256 x 256 single-level
+DXT5 outputs. It requires the reviewed coroutine, Unity 2019.4.18f1, DXT5 support,
+the loading group, a little-endian Unix player and no conflicting loader patches.
+The existing KOE PNG queue is supported.
+
+A miss calls the stock decoder and compressor. The key comes from the bytes
+returned by that request. A hit rechecks the current PNG contents, the record key
+and the BC3 payload before creating a compressed texture and resuming stock Apply
+and publication. Unity's content IDs are for change and corruption detection.
+Keep the local bank private to the installation. Per player, API and color space,
+the file is bounded at 96 MiB and closed at database completion. The cache in
+`KerbalOverEngineering-cache/png-icons-v3` can be cleared with KSP closed.
+An unreadable or truncated bank leaves loading to the original path. A damaged
+payload bypasses only that record. The cache never rewrites game assets.
+
+Measurements were taken in isolated, non-overlapping Docker runs on the hybrid
+stock stand above, using the ordinary OpenGL Core launch. Three CPUs were available.
+The reference is the same KOE candidate with replay disabled. Clock and CPU
+samples end at the database event **before** the inventory scan. Menu times
+include the scan. The working set and Mono values are snapshots at that event.
+Texture memory is Unity's global estimate, not hardware VRAM.
+
+| Cache state | Database s | Process CPU s | Menu s | RSS MiB | Used Mono MiB | Unity textures MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off A (r21) | 19.670 | 42.43 | 46.642 | 1569.95 | 80.21 | 1904.83 |
+| Empty (r22) | 19.474 | 42.28 | 45.959 | 1561.27 | 80.46 | 1904.83 |
+| Warm A (r22) | 12.983 | 27.79 | 39.682 | 1534.12 | 76.00 | 1904.83 |
+| Off B (r22) | 19.278 | 41.98 | 45.999 | 1587.71 | 77.59 | 1904.83 |
+| Warm B (r22) | 12.906 | 27.68 | 39.580 | 1664.34 | 196.60 | 1904.83 |
+
+Two controls and two warm runs give a 33.5% lower median database time, 34.3%
+lower process CPU time through that callback and 14.4% less time to menu.
+The second warm snapshot used more managed memory. There is no demonstrated
+RAM or VRAM reduction. The warm bank occupied 36,980,352 bytes for 564 distinct
+images. All 583 eligible icons were replayed and the normal bounded queue started
+244 requests instead of 807. Fresh loading already reused 19 identical sources.
+
+For stand verification, compile `tools/fixtures/UnixPngAudit.cs` with the stock
+references and /unsafe. Put it only on the isolated copy and set
+`KOE_OFFLINE_STAND_LOG` to the smoke evidence directory. Use
+`python tools/fixtures/check-png-replay.py CONTROL RUN --mode warm` and repeat
+with `cold`, `disabled`, `damaged` and `fallback` for the other cases. The checker compares
+a multiset of 807 stock PNG records (804 readable) including internal name, dimensions, mip count,
+format, sampler, readability and readable pixel content IDs. Flip one payload byte
+on a private bank copy for the damaged case and keep only its first 11 bytes on
+another test copy for fallback. The player rejected the two references to the damaged
+block, and a truncated bank ran all 807 requests through Unity. Both inventories
+matched the control. A separate warm run reached flight with 353 parts, passed 1,380 projection checks
+and captured Mach 2.073 on Kerbin. The observed process high-water mark through
+capture was 3,293.46 MiB. The updated loading-policy guard (r23) also replayed all
+583 icons with the same inventory. The Vulkan and Metal paths require their own
+player verification.

@@ -34,7 +34,7 @@ foreach ($name in @('EveMappedSdfUpload','ScattererMappedAtlasUpload')) {
     dotnet $compiler $flags $common "/out:$build/KOE.$name.dll" "$work/src/resource-lifetime/$name.cs" $contract $map
     if ($LASTEXITCODE) { throw "Build $name" }
 }
-$names = @('UnixStockContract','SaveLoad','SaveText','FlightUiLifecycle','FlightResourceLifetime','FlightAuxiliaryLifetime','FlightManagedLifetime','FlightCallbackLifetime','FlightPatchOwnership')
+$names = @('UnixStockContract','UnixPngCache','SaveLoad','SaveText','FlightUiLifecycle','FlightResourceLifetime','FlightAuxiliaryLifetime','FlightManagedLifetime','FlightCallbackLifetime','FlightPatchOwnership')
 $files = $names | ForEach-Object { "$work/src/core/$_.cs" }
 dotnet $compiler $flags $common /define:KOE_UNIX_COMPANION,SOE_CLOUD_RELEASE "/out:$build/KOE.UnixManagedLifetime.dll" $contract $files
 if ($LASTEXITCODE) { throw 'Build Unix companion' }
