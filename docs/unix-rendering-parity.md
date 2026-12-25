@@ -384,3 +384,29 @@ Run the printed build command, then set `KOE_SHADOW_FIXTURES` to the local direc
 containing geometry.bin in the Linux player. Capture `glcore.log` and `vulkan.log`
 in sequence. Check them with `python tools/fixtures/check-shadow-replay.py KSP_RUN PLAYER_RUN`.
 Never distribute the stock trace or Unity player data with the plugin.
+
+### Metal vertex arguments from a stock geometry capture
+
+The command adapter now keeps one optional vertex-stage matrix block as well as
+its original two short arguments per stage. It compares the entire caller payload.
+Only writes above 128 bytes and up to 24 full 4 x 4 matrices are eligible. The
+first eligible write allocates 1,552 bytes, including metadata. Smaller encoders
+carry only the optional pointer. Slot changes, a buffer or short argument replacing
+the same slot, table invalidation, and a fresh encoder require a new write.
+Fragment updates cannot hit the vertex payload. Allocation failure forwards to
+the driver. All encoder mutations still have to be owned by the caller.
+
+The CPU receiver in tools/Test-MetalDispatch.cpp accepted the opaque pointer
+and Objective-C selector argument order for both x86_64 and AArch64 under QEMU.
+Pass the isolated geometry.bin trace as the only argument. It reads the 24 captured
+matrices and skips the local vertex and index payloads. A synthetic loop repeated
+the complete 1,536-byte packet 10,000 times with alternating stage writes.
+The receiver observed one vertex upload for the stable block and forwarded a
+single-bit change at the very end. The smaller cache still matched one million
+mixed operations per architecture. x64 ASan and UBSan also completed the trace.
+This artificial repetition rate is not a game workload or an Apple GPU measurement.
+
+The two new macOS slices were cross-linked for macOS 10.15 x86_64 and 11.0 arm64
+and combined. Both exported the five existing functions. The universal library
+remains outside the player archive. Only an owner of the actual command encoder
+can enable this suppression safely.
