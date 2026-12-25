@@ -299,3 +299,50 @@ at both boundaries. Run the read-only stand sampler
 Use `python tools/fixtures/check-ksp-resources.py RUN...` after exit on the
 100 Hz Linux fixture. Preserve the original .tsv modification times. CPU is process
 user plus system ticks as a percentage of one logical core.
+
+### OpenGL shader vector uploads
+
+A Linux Unity 2019.4.18f1 OpenGL Core trace of the stock 353-part flight used the
+legacy vertex attribute API, not glBindVertexBuffer. In one sampled prefix there
+were 570,259 attribute pointer definitions and no separate vertex-buffer binding
+calls. Of 477,035 vector uploads, 113,019 would have looked identical based on
+input arguments alone. That count is not safe to suppress.
+
+The separate player proof in `tools/fixtures/GlUniformReplayProof.cpp` compared
+every cache match with driver state. At the last 8,192-call reporting boundary
+there were 483,328 calls, 112,204 candidates and **1,988 rejections**. Only
+110,216 calls matched and were skipped. The player finished the pad and Mach 2
+flight and passed all 1,380 projection checks. Both stand replay experiments
+logged null references on shutdown after the flight capture. This is not clean-exit
+evidence. No general OpenGL call filter is in the candidate. Use of the cheap
+comparison is limited to a context and linked program where the caller owns
+all uniform writes, including array aliases. Other owners must clear it first.
+
+`tools/Test-OpenGlUniformReplay.cpp` checks one million mixed cases against an
+independent reference including overlap, slot boundaries, signed zero and NaN
+payloads. The cache uses 4,128 bytes. Build with C++17 and -O2.
+`tools/Test-OpenGlUniformReplayDriver.cpp` adds a 4.1 core context via surfaceless
+Mesa. Link -lEGL -lGL and use LIBGL_ALWAYS_SOFTWARE=1. The three 4,096-pixel
+RGBA8 results matched exactly even with 252 unannounced external writes on
+cached inputs. The checked path caught every one. The owned path explicitly
+invalidates at each external write.
+
+The diagnostic player fixture is intentionally outside GameData and the native
+build. For the Linux offline stand only, build it with g++ -std=c++17 -O2 -shared
+-fPIC and use that audit library only on the test process in place of the ordinary
+OpenGL adapter. Its CPU timing includes synchronous queries and log output.
+It counts API submissions and cannot measure the speed of an uninstrumented GPU.
+
+The CPU reference also passed under AArch64 Linux QEMU. The driver test used
+desktop OpenGL 4.1 on Linux. Below are median CPU milliseconds over 15 rounds
+of 250,000 calls after three warmups. Each call stages four vec4s.
+
+| Repetition | Original | Exclusive writer | Driver queries on matches |
+| --- | ---: | ---: | ---: |
+| 25% | 2.943 | 2.700 | 6.664 |
+| Every call after first | 2.506 | 0.474 | 16.344 |
+| No repetition | 3.248 | 3.644 | 3.763 |
+
+The readback path costs more than the original on this driver, and the unguarded
+path does extra work if every payload changes. No game-wide optimization is enabled
+from this test. ARM64 execution of a CPU reference does not test the macOS driver.
