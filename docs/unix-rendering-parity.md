@@ -4,7 +4,7 @@
 
 The local r10 archive has 794 ZIP entries. All 701 runtime manifest rows verified after extraction. This is a side-branch candidate for testing. The published 0.18.3 archive is the input to the candidate packer.
 
-The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Р вЂњРІР‚вЂќ720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
+The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Р В РІР‚СљР Р†Р вЂљРІР‚Сњ720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
 
 | Check | Observation |
 | --- | --- |
@@ -78,7 +78,7 @@ The installed EVE, Firefly and Deferred shader bundles contain D3D11 and OpenGL 
 | Vulkan repeated binds, median of 15 runs with counters disabled | 18.950 to 1.015 ms |
 | Vulkan binds with half of the commands redundant, same sample count | 19.987 to 10.511 ms |
 | Vulkan binds with changing offsets, same sample count | 18.968 to 19.901 ms |
-| Vulkan offscreen raster | 64 exact RGBA pixels across two vertex buffer offsets and two push-constant values. Two duplicate pushes removed from four |
+| Vulkan offscreen raster | 64 exact RGBA pixels across two vertex buffer offsets and two push-constant values. Seven redundant updates removed from twelve, including overlapping ranges |
 | OpenGL shader admission | Six reviewed variants compiled. Disabled options and modified sources were forwarded unchanged. |
 | Linux Retooled Waterfall ABI probe | Exact ordered writes in Unity Mono. The synthetic 320,000-write case took 0.80 ms through the fixture's managed path and 0.34 ms through the batch |
 | Metal command-state replay | 1,000,000 matching operations on x64 and emulated ARM64. Omitted calls rose from 27,663 to 27,888 and state fell from 1,328 to 1,312 bytes per encoder |
@@ -96,6 +96,20 @@ The Vulkan runs record 200,000 synthetic binding commands using Mesa llvmpipe. T
 | Jool | 68.472 MiB | 0.896 MiB | 98.69% |
 
 Each ring passed over 22 million exact texel comparisons, including tile borders. The Mesa trilinear comparisons checked 107,520 channels per ring and color space. The largest difference was 0.003763 in linear sampling and 0.000025 with an sRGB texture. The atlas uses the driver's LOD query with the original texel footprint. It remains a separate prototype. A ring material and every consumer of its texture, including shadow renderers, must agree on the texture representation before KOE can release the original texture.
+
+### Vulkan push ranges, r12
+
+The optional layer tracks initialized four-byte words in a 128-byte region per active command buffer. The cache uses 152 bytes on x64. It forgets the range on changes to stage mask, layout or layout generation. Unknown or out-of-range updates bypass the cache and clear the mask. This change applies only to vkCmdPushConstants.
+
+Mesa llvmpipe, ten measured pairs per workload following one discarded warm-up pair, alternating the order of r11 and r12. Each process recorded 200,000 four-byte writes. The 64-pixel raster oracle checked the two subsequent draws in each run. The recording delta samples Linux VmRSS immediately before and after recording, without GPU submission in the measured window.
+
+| Pattern | r11 median ms | r12 median ms | r11 median RSS growth KiB | r12 median RSS growth KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Same word and value | 1.305 | 1.316 | 0 | 0 |
+| Alternating unchanged words | 16.154 | 1.397 | 37,440 | 0 |
+| Value changes each call | 16.532 | 16.248 | 37,440 | 37,440 |
+
+Use `tools/Measure-VulkanPushConstants.sh` with two layer directories and the fixture directory. The performance run disables counters. Separate validation runs checked all three streams with counters on and the Khronos validation layer. The independent per-word reference in `tools/Test-VulkanPushConstants.cpp` matched one million writes under ASan and UBSan. These numbers describe CPU command recording on a software driver. They exclude KSP FPS and hardware VRAM.
 
 ## Candidate entry points
 

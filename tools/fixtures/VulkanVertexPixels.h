@@ -169,11 +169,46 @@ void RenderVertexPixels(VkPhysicalDevice physical, VkDevice device, VkQueue queu
     rendering.pColorAttachments = &color;
     vkCmdBeginRendering(command, &rendering);
     vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+    // Optional recording benchmark. Restore the entire vector before the
+    // first draw so the same RGBA oracle checks all benchmark workloads.
+    if (const auto* workload = std::getenv("KOE_TEST_PUSH_WORKLOAD"))
+    {
+        const bool changing = std::strcmp(workload, "changing") == 0;
+        const bool alternating = std::strcmp(workload, "alternating") == 0;
+        Require(changing || alternating || std::strcmp(workload, "same") == 0, "Unknown push workload");
+        constexpr unsigned iterations = 200000;
+        const auto residentKiB = []() -> long {
+            std::ifstream status("/proc/self/status");
+            std::string label;
+            while (std::getline(status, label))
+                if (label.find("VmRSS:") == 0) return std::stol(label.substr(6));
+            return -1;
+        };
+        const auto before = residentKiB();
+        const auto start = std::chrono::steady_clock::now();
+        for (unsigned i = 0; i < iterations; ++i)
+        {
+            const unsigned value = changing ? i : 1u;
+            const unsigned word = alternating ? i % 2 : 0;
+            vkCmdPushConstants(command, layout, VK_SHADER_STAGE_VERTEX_BIT, 4 * word, 4, &value);
+        }
+        const auto duration = std::chrono::steady_clock::now() - start;
+        const auto after = residentKiB();
+        std::printf("PushBench %s %.3f ms %ld KiB\n", workload, std::chrono::duration<double, std::milli>(duration).count(),
+                    before < 0 || after < 0 ? -1 : after - before);
+    }
     for (VkDeviceSize offset : {VkDeviceSize{0}, VkDeviceSize{4 * 5 * sizeof(float)}})
     {
         const float tint[]{1.0f, offset == 0 ? 1.0f : 0.5f, 1.0f, 1.0f};
+        const float reset[]{1.0f, 0.25f, 1.0f, 1.0f};
+        // Start with two disjoint writes, replace an overlapping subrange and
+        // then re-submit the composed vector. The tint must reach both draws.
+        vkCmdPushConstants(command, layout, VK_SHADER_STAGE_VERTEX_BIT, 0, 8, reset);
+        vkCmdPushConstants(command, layout, VK_SHADER_STAGE_VERTEX_BIT, 8, 8, reset + 2);
+        vkCmdPushConstants(command, layout, VK_SHADER_STAGE_VERTEX_BIT, 4, 8, tint + 1);
         vkCmdPushConstants(command, layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(tint), tint);
         vkCmdPushConstants(command, layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(tint), tint);
+        vkCmdPushConstants(command, layout, VK_SHADER_STAGE_VERTEX_BIT, 12, 4, tint + 3);
         vkCmdBindVertexBuffers(command, 0, 1, &vertices, &offset);
         vkCmdBindVertexBuffers(command, 0, 1, &vertices, &offset);
         vkCmdDraw(command, 4, 1, 0, 0);

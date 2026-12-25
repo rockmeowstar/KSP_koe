@@ -230,8 +230,12 @@ int main(int argc, char** argv)
         std::uint64_t pushes[2]{};
         readPushes(pushes);
         const bool testPushes = std::getenv("KOE_VK_PUSH_CONSTANTS") != nullptr;
-        Require(pushes[0] == (testPushes ? 4 : 0) && pushes[1] == (testPushes && !audit ? 2 : 0),
-            "Incorrect push-constant forwarding count");
+        const auto* workload = std::getenv("KOE_TEST_PUSH_WORKLOAD");
+        std::uint64_t extra = 0;
+        if (workload && std::strcmp(workload, "changing") != 0)
+            extra = std::strcmp(workload, "same") == 0 ? 199999 : 199998;
+        Require(pushes[0] == (testPushes ? (workload ? 200012 : 12) : 0) &&
+                pushes[1] == (testPushes && !audit ? 7 + extra : 0), "Incorrect push-constant forwarding count");
         std::printf("Push constants inspected=%llu omitted=%llu\n", static_cast<unsigned long long>(pushes[0]),
             static_cast<unsigned long long>(pushes[1]));
     }

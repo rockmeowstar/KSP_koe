@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "../VertexBindingCache.h"
+#include "PushConstants.h"
 #include <vulkan/vk_layer.h>
 #include <atomic>
 #include <cstdlib>
@@ -23,45 +24,17 @@ struct Instance
     std::uint32_t apiVersion;
 };
 
-struct PushConstants
-{
-    VkPipelineLayout layout{};
-    std::uint64_t generation{};
-    VkShaderStageFlags stages{};
-    std::uint32_t offset{}, size{};
-    std::array<unsigned char, 128> bytes{};
-
-    bool unchanged(VkPipelineLayout newLayout, std::uint64_t epoch, VkShaderStageFlags newStages,
-                   std::uint32_t newOffset, std::uint32_t count, const void* data)
-    {
-        if (!data || count == 0 || count > bytes.size())
-        {
-            size = 0;
-            return false;
-        }
-        if (layout == newLayout && generation == epoch && stages == newStages && offset == newOffset &&
-            size == count && std::memcmp(bytes.data(), data, count) == 0) return true;
-        layout = newLayout;
-        generation = epoch;
-        stages = newStages;
-        offset = newOffset;
-        size = count;
-        std::memcpy(bytes.data(), data, count);
-        return false;
-    }
-};
-
 struct Recording
 {
     VkCommandPool pool;
     koe::VertexBindingCache<VkBuffer> bindings;
-    std::unique_ptr<PushConstants> push;
+    std::unique_ptr<koe::PushConstants> push;
     bool active{};
 
     void Clear()
     {
         bindings.clear();
-        if (push) push->size = 0;
+        if (push) push->valid = 0;
     }
 };
 
@@ -465,7 +438,7 @@ VKAPI_ATTR void VKAPI_CALL CmdPushConstants(VkCommandBuffer buffer, VkPipelineLa
     if (state.allowPush && route.recording && route.recording->active)
     {
         auto& cache = route.recording->push;
-        if (!cache) cache.reset(new (std::nothrow) PushConstants);
+        if (!cache) cache.reset(new (std::nothrow) koe::PushConstants);
         const auto generation = state.layoutRevision.load(std::memory_order_acquire);
         if (cache && cache->unchanged(layout, generation, stages, offset, size, data) && !audit)
         {
