@@ -4,7 +4,7 @@
 
 The local r10 archive has 794 ZIP entries. All 701 runtime manifest rows verified after extraction. This is a side-branch candidate for testing. The published 0.18.3 archive is the input to the candidate packer.
 
-The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Р“вЂ”720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
+The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Р вЂњРІР‚вЂќ720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
 
 | Check | Observation |
 | --- | --- |
@@ -32,6 +32,8 @@ The modded run without KOE and the r10 run both captured the 353-part vehicle. B
 The r11 ZIP replaces only the Linux OpenGL shared object and the universal macOS OpenGL library in r10. The adapter checks the possible body length before reserving a string. If the marker or terminator crosses a fragment boundary, it defers to the original full check. Digest verification and the trial compilation remain mandatory.
 
 The seven reference programs compiled both with and without a trailing LF, with a single span, with the input split in half, with the camera declaration split and with the closing character split. The tests also rejected equal-length edits. On the deliberately mismatched inputs (one extra space, one and two spans per program), the collector copied 775,474 bytes in 14 copies before the change and zero afterwards. These are avoided temporary source bytes in a synthetic test. They do not measure peak RAM.
+
+The isolated Linux 1.12.5 player reached Kerbin flight with 353 parts from the extracted r11 archive, with 2 wet replacements, 1 horizon replacement and 3 explicit wet passes. The 701 runtime hashes and ELF export lists passed. The shutdown-only CrewHatchController exception was still present. ZIP SHA-256: `6501b06f63239350febda3d720262a269e439f55d4e83b25e1899e6f59ffcba6`.
 
 ### Replaying the checks
 
