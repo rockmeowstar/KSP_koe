@@ -30,6 +30,8 @@ namespace Soe.Menu
         internal const string PhysicsAccelerationKey = "physics-acceleration";
         internal const string FarAccelerationKey = "far-acceleration";
 #if !KOE_RETOOLED
+        internal const string LinuxPng = "linux-png-cache";
+        internal const string LinuxZink = "linux-zink";
         private const string PotatoKey = "potato-mode";
         internal PotatoProfile Potato { get; set; }
 #endif
@@ -61,6 +63,13 @@ namespace Soe.Menu
         internal OptimizationSettings(Dictionary<string, bool> defaults, IEnumerable<string> lines)
         {
             Values = defaults;
+#if !KOE_RETOOLED
+            if (UnityEngine.Application.platform == UnityEngine.RuntimePlatform.LinuxPlayer)
+            {
+                Values[LinuxPng] = false;
+                Values[LinuxZink] = false;
+            }
+#endif
             Preset = OptimizationPreset.Custom;
             bool hasFarAcceleration = false;
             foreach (var module in Modules) Values.Add(module.Key, true);

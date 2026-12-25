@@ -917,7 +917,13 @@ namespace Soe.Menu
             float width = viewport.width;
             float textHeight = paragraph.CalcHeight(description, width - 2 * textInset);
             bool showTuning = supported && profile.Preset == OptimizationPreset.Custom && tuning.Length != 0;
+            bool launcher = false;
+#if !KOE_RETOOLED
+            launcher = draft.ContainsKey(OptimizationSettings.LinuxPng) &&
+                (entry.Key == "loading" || entry.Key == "rendering");
+#endif
             float tuningHeight = showTuning ? (1 + tuning.Length) * 25 : 0;
+            if (launcher) tuningHeight += 25;
             bool overflow = textTop + textHeight + textInset + tuningHeight > viewport.height;
             if (overflow)
             {
@@ -936,8 +942,22 @@ namespace Soe.Menu
             if (canToggle && value != draft[entry.Key])
                 SetOption(entry.Key, value);
             GUI.Label(new Rect(textInset, textTop, width - 2 * textInset, textHeight), description, paragraph);
+            float rowTop = textTop + textHeight + textInset;
+#if !KOE_RETOOLED
+            if (launcher)
+            {
+                bool png = entry.Key == "loading";
+                string key = png ? OptimizationSettings.LinuxPng : OptimizationSettings.LinuxZink;
+                GUI.enabled = guiEnabled && canToggle && (!png || draft[entry.Key]);
+                bool on = GUI.Toggle(new Rect(textInset, rowTop, width - 2 * textInset, 25),
+                    draft[key], png ? "PNG cache (Linux launcher)" : "Zink (Linux launcher)");
+                GUI.enabled = guiEnabled;
+                if (on != draft[key]) SetOption(key, on);
+                rowTop += 25;
+            }
+#endif
             if (showTuning)
-                DrawFineTune(entry, textInset, textTop + textHeight + textInset, width - 2 * textInset);
+                DrawFineTune(entry, textInset, rowTop, width - 2 * textInset);
             GUI.EndScrollView();
         }
 

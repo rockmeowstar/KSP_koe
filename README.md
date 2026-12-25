@@ -5,27 +5,33 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rockmeowstar/KSP_koe/releases/tag/0.18.3">Release 0.18.3</a>
+  <a href="https://github.com/rockmeowstar/KSP_koe/releases/tag/0.18.4">Release 0.18.4</a>
   <img src="docs/badges/ksp.png" height="20" alt="KSP 1.12.5">
   <img src="docs/badges/platform.png" height="20" alt="Windows x64">
   <a href="#tests-and-completed-checks"><img src="docs/badges/release-checks.png" height="20" alt="Release checks passed for a clean install and an upgrade"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/rockmeowstar/KSP_koe/releases/download/0.18.3/KerbalOverEngineering-0.18.3.zip">Download 0.18.3</a> ·
-  <a href="https://spacedock.info/mod/4787/KerbalOverengineering%20%28KOE%29">SpaceDock / CKAN</a> ·
-  <a href="https://forum.kerbalspaceprogram.com/topic/232077-1125-kerbaloverengineering-koe-performance-optimization-for-ksp-and-its-mods/">Forum</a> ·
+  <a href="https://github.com/rockmeowstar/KSP_koe/releases/download/0.18.4/KerbalOverEngineering-0.18.4.zip">Download 0.18.4</a> В·
+  <a href="https://spacedock.info/mod/4787/KerbalOverengineering%20%28KOE%29">SpaceDock / CKAN</a> В·
+  <a href="https://forum.kerbalspaceprogram.com/topic/232077-1125-kerbaloverengineering-koe-performance-optimization-for-ksp-and-its-mods/">Forum</a> В·
   <a href="https://github.com/rockmeowstar/KSP_koe/issues">Report an issue</a>
 </p>
 
 KOE improves loading, resource use and flight performance in Kerbal Space Program, with grouped in-game options and optional integrations for popular mods.
 
-## What's new in 0.18.3
+## What's new in 0.18.4
+
+- **Native Linux x86-64:** we recommend starting stock KSP through the [KOE Linux launcher](GameData/KerbalOverEngineering/Linux-Launch.md) every time. It reads the saved PNG cache and Mesa Zink switches before Unity starts. Both default to off.
+- **Linux and macOS:** portable memory budgeting and texture residency improvements, managed visibility checks and optional graphics adapters. See the [platform matrix](docs/unix-rendering-parity.md) for renderer and hardware requirements.
+- **Testing:** stock Linux player fixture in Docker with software OpenGL and Zink. Native macOS gameplay and physical GPU performance remain unverified.
+
+### Previous release (0.18.3)
 
 - **KSP1Retooled 1.13.0 stable:** all 29 applicable KOE menu options are supported on the tested Windows runtime. FAR Physics Integration, FAR Texture Memory, Stock Physics Acceleration, and Terrain & Maps are now available.
 - **Mod compatibility:** extended FAR support across 0.16.2 and 0.17 builds, improved cloud, planetary texture and resource lifetimes, and verified Waterfall, Firefly, Parallax, FreeIVA and ShineFix paths.
 - **Additional fixes:** corrected free Scatterer EVA portrait rendering, guarded external BurstPQS startup, and improved KerbalFX particle cleanup.
-- **Validation:** completed stock and full-stack flights and all 17 celestial-body visits. Experimental rendering paths remain opt-in. Linux and macOS in-game verification is pending.
+- **Validation:** completed stock and full-stack flights and all 17 celestial-body visits. Experimental rendering paths remain opt-in. Linux stand and macOS test limits for 0.18.4 are listed above.
 
 [Retooled compatibility and validation details](src/retooled/FULL_COVERAGE.md)
 
@@ -34,7 +40,7 @@ KOE improves loading, resource use and flight performance in Kerbal Space Progra
 This update continues the work on compatibility across game versions, operating systems and supported mods.
 
 - **KSP1Retooled 1.13.0 stable:** the runtime now recognizes the official stable build and selects a dedicated set of compatible optimizations and resource catalogs. The reviewed RC runtime is still supported.
-- **macOS and Linux:** compatible managed optimizations can initialize automatically, including portable cloud texture loading and guarded flight and save-loading patches. Windows-specific native acceleration and Potato Mode remain Windows-only. In-game verification on Unix is pending.
+- **macOS and Linux:** compatible managed optimizations can initialize automatically, including portable cloud texture loading and guarded flight and save-loading patches. Windows-specific native acceleration and Potato Mode remain Windows-only. Stock Linux completed an isolated player flight. Native macOS gameplay remains unverified.
 - **Mod compatibility:** ongoing work on FAR acceleration, Parallax planetary textures and scatter residency, Waterfall, cloud resource handling, and Retooled save loading.
 
 ### 0.18.1
@@ -70,7 +76,7 @@ One ZIP supports **KSP 1.12.5** and **KSP1Retooled 1.13 on Unity 6000.7**. KOE d
 ## Install
 
 1. Close KSP. Install [HarmonyKSP](https://github.com/KSPModdingLibs/HarmonyKSP) and [ModuleManager](https://ksp.sarbian.com/jenkins/job/ModuleManager/).
-2. Download [KerbalOverEngineering-0.18.3.zip](https://github.com/rockmeowstar/KSP_koe/releases/download/0.18.3/KerbalOverEngineering-0.18.3.zip) and extract it into the KSP installation directory. The mod folder is `GameData/KerbalOverEngineering`.
+2. Download [KerbalOverEngineering-0.18.4.zip](https://github.com/rockmeowstar/KSP_koe/releases/download/0.18.4/KerbalOverEngineering-0.18.4.zip) and extract it into the KSP installation directory. The mod folder is `GameData/KerbalOverEngineering`.
 3. Start KSP normally. Open the KOE toolbar menu to configure the available categories, then save and restart KSP to apply changes.
 
 **Upgrading.** Move the existing `GameData/KerbalOverEngineering` folder outside `GameData` before extracting. Copy its `PluginData/options.cfg` into the new folder to retain your settings. Also move any separate `GameData/StockOverEngineering` installation outside `GameData`.
@@ -99,7 +105,7 @@ If a Potato player cannot be prepared or exits with an error, the launcher tries
 
 <img src="docs/screenshots/0.18.0/legendary-kerbin-orbit.png" alt="The 345-part test craft orbiting Kerbin in Legendary Potato Mode at 1280 by 720" width="720">
 
-*Kerbin orbit during Legendary Potato validation at 1280 × 720.*
+*Kerbin orbit during Legendary Potato validation at 1280 Г— 720.*
 
 ## What is optimized?
 
@@ -121,7 +127,7 @@ The menu groups features by the base game or the mod they affect. Browse [the se
 
 ### 0.18.0 Potato Mode
 
-The chart above compares startup, a powered flight with 345 airborne parts, and 17 orbital visits in stock KSP 1.12.5 at 1280 × 720 with Direct3D 11. RAM is the peak process working set. VRAM uses the higher of the dedicated process counter and WDDM local usage. FPS is the median during powered flight.
+The chart above compares startup, a powered flight with 345 airborne parts, and 17 orbital visits in stock KSP 1.12.5 at 1280 Г— 720 with Direct3D 11. RAM is the peak process working set. VRAM uses the higher of the dedicated process counter and WDDM local usage. FPS is the median during powered flight.
 
 | Profile | Peak RAM | Peak VRAM | Median flight FPS |
 | --- | ---: | ---: | ---: |
@@ -133,7 +139,7 @@ The chart above compares startup, a powered flight with 345 airborne parts, and 
 
 ### 0.17.4 Retooled payload
 
-On RC41 at 2560×1440 with full-resolution textures, the test ran one 15-second window at each of 17 orbital checkpoints per configuration. Both used FAR, ReStock, Parallax Continued, Waterfall, Firefly, Deferred and volumetric clouds. Volumetric clouds rendered in both runs.
+On RC41 at 2560Г—1440 with full-resolution textures, the test ran one 15-second window at each of 17 orbital checkpoints per configuration. Both used FAR, ReStock, Parallax Continued, Waterfall, Firefly, Deferred and volumetric clouds. Volumetric clouds rendered in both runs.
 
 | Median across checkpoints | Without KOE | With KOE |
 | --- | ---: | ---: |
@@ -166,11 +172,11 @@ Measured on KSP 1.12.5 with a 345-part flight craft, a Core i5-14600K and a GeFo
 
 Startup ends at the first ready main-menu frame. Flight results are medians across the recorded windows. Physics speed compares simulated time with wall time. RAM is the process working set, and both memory columns use decimal GB. These observations describe the stated hardware, craft and settings.
 
-[Stock 720p chart](docs/benchmarks/0.17.3/01-stock-vs-koe-720.png) · [Full stack 1440p chart](docs/benchmarks/0.17.3/02-full-stack-vs-koe-1440.png) · [ReStock 1080p chart](docs/benchmarks/0.17.3/03-restock-four-cases.png) · [Low 720p memory chart](docs/benchmarks/0.17.3/04-low-memory-limits.png) · [Checkpoint data](docs/benchmarks/0.17.3/measurements.csv)
+[Stock 720p chart](docs/benchmarks/0.17.3/01-stock-vs-koe-720.png) В· [Full stack 1440p chart](docs/benchmarks/0.17.3/02-full-stack-vs-koe-1440.png) В· [ReStock 1080p chart](docs/benchmarks/0.17.3/03-restock-four-cases.png) В· [Low 720p memory chart](docs/benchmarks/0.17.3/04-low-memory-limits.png) В· [Checkpoint data](docs/benchmarks/0.17.3/measurements.csv)
 
 ### Historical comparisons
 
-The legacy README preserves the full-cycle comparisons, per-release graphs, test details and original limitations for 0.15.x and 0.16.x. Its 0.15.8 heavy-craft pair recorded **12.79 → 21.70 FPS** in powered flight and **73.45 → 67.45 seconds** total loading time. Those results use the legacy workload and cache protocol. [Historical measurements](https://github.com/rockmeowstar/KSP_koe/blob/adf0611b024705dba462ace23c3a9582941cbb2e/README.md#measured-performance) · [Legacy release notes](https://github.com/rockmeowstar/KSP_koe/blob/adf0611b024705dba462ace23c3a9582941cbb2e/RELEASE_NOTES.md)
+The legacy README preserves the full-cycle comparisons, per-release graphs, test details and original limitations for 0.15.x and 0.16.x. Its 0.15.8 heavy-craft pair recorded **12.79 в†’ 21.70 FPS** in powered flight and **73.45 в†’ 67.45 seconds** total loading time. Those results use the legacy workload and cache protocol. [Historical measurements](https://github.com/rockmeowstar/KSP_koe/blob/adf0611b024705dba462ace23c3a9582941cbb2e/README.md#measured-performance) В· [Legacy release notes](https://github.com/rockmeowstar/KSP_koe/blob/adf0611b024705dba462ace23c3a9582941cbb2e/RELEASE_NOTES.md)
 
 ## Tests and completed checks
 

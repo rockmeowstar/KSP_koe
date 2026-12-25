@@ -31,3 +31,13 @@ Potato Mode uses `KoePotatoLaunch.exe` with the supported stock KSP runtime and
 HarmonyKSP. A failed profile falls back to the next less restrictive profile,
 ending in Off. Additional GameData mods, expansions and Retooled use Off.
 Launcher recovery decisions are recorded in `KOE-cache/potato-recovery.log`.
+
+## Native Linux x64
+
+We recommend launching KSP through the supplied script every time. From the game folder run
+
+```sh
+sh GameData/KerbalOverEngineering/KoeLinuxLaunch.sh
+```
+
+See [Linux launch instructions](Linux-Launch.md) for PNG cache and Mesa Zink settings.

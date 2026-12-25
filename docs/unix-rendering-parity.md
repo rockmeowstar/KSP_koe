@@ -1,10 +1,23 @@
-# KOE 0.18.3 Unix rendering candidate
+# KOE 0.18.4 Unix rendering checks
+
+## Release archive
+
+Use the [Linux launcher guide](../GameData/KerbalOverEngineering/Linux-Launch.md)
+for 0.18.4. The candidate numbers below identify earlier experiments. The
+release archive adds the launcher, Linux menu switches, version metadata,
+runtime indexes and installation notes over r24. The extracted ZIP ran on
+the isolated stock Unity player with both switches configured in options.cfg.
+The player reported Zink, 48 plugins, 583 warm hits and no rejected icons.
+The 353-part craft reached the 60-frame flight capture with 1,380 successful
+projection checks. The test supplied settings directly and did not automate
+clicks on the two toggles. The earlier Retooled payloads were carried over
+from the r11 Unix baseline. No Retooled run was made for this release.
 
 ## Docker player checks, 25 December 2026
 
 The local r10 archive has 794 ZIP entries. All 701 runtime manifest rows verified after extraction. This is a side-branch candidate for testing. The published 0.18.3 archive is the input to the candidate packer.
 
-The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280×720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
+The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Г—720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
 
 | Check | Observation |
 | --- | --- |
@@ -202,7 +215,7 @@ other non-material references must be checked separately before retiring any gam
 These are logical GPU payloads, excluding driver alignment, staging allocations and
 frame buffers. The two-channel linear page texture stores a 16-bit tile index as two
 bytes. Both textures discard their CPU copies. The lab tested four scales per fixture
-at 512 × 256 (1,048,576 pixels per API), with no channel outside tolerance. Linux
+at 512 Г— 256 (1,048,576 pixels per API), with no channel outside tolerance. Linux
 Unity 6 ran on Mesa llvmpipe in Docker. Metal vertex and fragment stages compiled
 in the editor. The lease also compiled against the stock 1.12.5 managed assemblies.
 The Unity 6 test shader is not a shipping Unity 2019 Kopernicus replacement.

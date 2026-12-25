@@ -104,6 +104,8 @@ try {
         Update-Lane 'Retooled-1.13-Stable' $stable
         $shared = [ordered]@{
             'Plugins/0_KOE.RuntimeRouter.dll' = "$StockMenu/0_KOE.RuntimeRouter.dll"
+            'KoeLinuxLaunch.sh' = "$root/src/rendering/KoeLinuxLaunch.sh"
+            'Linux-Launch.md' = "$root/src/rendering/Linux-Launch.md"
             'KoeLinuxVulkanLaunch.sh' = "$root/src/rendering/vulkan/KoeLinuxVulkanLaunch.sh"
             'KoeUnixOpenGlLaunch.sh' = "$root/src/rendering/opengl/KoeUnixOpenGlLaunch.sh"
             'PluginData/Native/Vulkan/Linux-x64/VK_LAYER_KOE_vertex_bindings.json' = "$root/src/rendering/vulkan/VK_LAYER_KOE_vertex_bindings.json"
@@ -118,7 +120,11 @@ try {
         }
         foreach ($name in $shared.Keys) {
             $file = (Resolve-Path -LiteralPath $shared[$name]).Path
-            Write-Entry "$mod/$name" ([IO.File]::ReadAllBytes($file))
+            if ($name.EndsWith('.sh')) {
+                Write-Entry "$mod/$name" ($utf8.GetBytes([IO.File]::ReadAllText($file).Replace("`r`n", "`n")))
+            } else {
+                Write-Entry "$mod/$name" ([IO.File]::ReadAllBytes($file))
+            }
         }
     }
     finally { $zip.Dispose() }
