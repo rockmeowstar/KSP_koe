@@ -38,6 +38,7 @@ namespace FireflyIdleFix
         static float nextLights;
         static readonly List<Material> materials = new List<Material>();
         static readonly HashSet<Material> checkedMaterials = new HashSet<Material>();
+        static Shader stockParticle;
         static readonly HashSet<Shader> supported = new HashSet<Shader>();
         static readonly string[] shaderNames =
         {
@@ -68,8 +69,15 @@ namespace FireflyIdleFix
             // Deferred 1.3.3 and 1.3.5. Other changed shaders are not admitted.
             if (windows && loader != null && KnownDeferred(loader.Assembly.Location))
                 replacements = loader.GetProperty("ReplacementShaders", BindingFlags.Public | BindingFlags.Static);
+            stockParticle = null;
             windowsDepth = windows;
-            includeAuditedStockShaders = windows && budgetCandidate;
+            // Limit the opt-in stock additions to the reviewed Linux Forward player.
+            // Vulkan and Metal still require their own depth captures.
+            includeAuditedStockShaders = windows ? budgetCandidate :
+                Application.platform == RuntimePlatform.LinuxPlayer &&
+                SystemInfo.graphicsDeviceType == GraphicsDeviceType.OpenGLCore &&
+                Application.unityVersion == "2019.4.18f1" &&
+                Environment.GetEnvironmentVariable("KOE_UNIX_FIREFLY_STOCK") == "1";
             var create = AccessTools.Method(typeof(AtmoFxModule), "CreateVesselFx");
             var remove = windows ? AccessTools.Method(typeof(AtmoFxModule), "RemoveVesselFx") :
                 AccessTools.DeclaredMethod(typeof(AtmoFxModule), "RemoveVesselFx", new[] { typeof(bool) });
@@ -131,6 +139,16 @@ namespace FireflyIdleFix
             materials.Clear();
         }
 
+        // Keep the stock Standard exception scoped to the captured particle draws.
+        // A vessel part using Standard is not covered by that capture.
+        static bool AuditedSpark(Renderer renderer, Shader shader)
+        {
+            if (windowsDepth || !includeAuditedStockShaders || stockParticle == null ||
+                shader != stockParticle || !(renderer is ParticleSystemRenderer)) return false;
+            var effect = renderer.name;
+            return effect == "SparksBurst" || effect == "fx_exhaustFlame_blue_small(Clone)";
+        }
+
         static bool Eligible(Camera camera)
         {
             Entry e;
@@ -162,6 +180,9 @@ namespace FireflyIdleFix
                     return false;
                 }
 
+            if (!windowsDepth && includeAuditedStockShaders &&
+                (stack.Count == 0 ? QualitySettings.pixelLightCount : originalLights) != 1)
+                return false;
             if (supported.Count == 0)
             {
                 foreach (string name in shaderNames)
@@ -172,12 +193,17 @@ namespace FireflyIdleFix
                 }
                 if (includeAuditedStockShaders)
                 {
-                    // These two exact stock objects were present in the recorded
-                    // writes and no-write lighting passes of the depth oracle.
+                    // Stock material identities are admitted only on the audited paths.
                     var diffuse = Shader.Find("KSP/Diffuse");
                     var cutout = Shader.Find("KSP/Alpha/Cutoff");
                     if (diffuse != null) supported.Add(diffuse);
                     if (cutout != null) supported.Add(cutout);
+                    if (!windowsDepth)
+                    {
+                        stockParticle = Shader.Find("Standard");
+                        var sparks = Shader.Find("Legacy Shaders/Particles/Additive");
+                        if (sparks != null && sparks.isSupported) supported.Add(sparks);
+                    }
                 }
             }
 
@@ -201,9 +227,14 @@ namespace FireflyIdleFix
             {
                 e.Parts = vessel.parts.Count;
                 var uniqueRenderers = new HashSet<Renderer>();
+                // Reuse one query buffer while the part hierarchy is being indexed.
+                var scratch = new List<Renderer>();
                 foreach (var part in vessel.parts)
-                    foreach (var renderer in part.GetComponentsInChildren<Renderer>(true))
-                        uniqueRenderers.Add(renderer);
+                {
+                    scratch.Clear();
+                    part.GetComponentsInChildren<Renderer>(true, scratch);
+                    foreach (var renderer in scratch) uniqueRenderers.Add(renderer);
+                }
                 e.Renderers = new Renderer[uniqueRenderers.Count];
                 uniqueRenderers.CopyTo(e.Renderers);
                 e.Objects = new GameObject[e.Renderers.Length];
@@ -231,6 +262,14 @@ namespace FireflyIdleFix
                     if (!checkedMaterials.Add(material))
                         continue;
                     var shader = material == null ? null : material.shader;
+                    // Standard is approved per particle owner. A shared material
+                    // must never qualify a second, unrelated renderer.
+                    if (!windowsDepth && shader != null && shader == stockParticle && shader.isSupported &&
+                        AuditedSpark(renderer, shader))
+                    {
+                        checkedMaterials.Remove(material);
+                        continue;
+                    }
                     if (shader == null || (!windowsDepth && !shader.isSupported) ||
                         (!supported.Contains(shader) && (!windowsDepth || !TufxDepthShader.Contains(shader))))
                     {
@@ -242,6 +281,16 @@ namespace FireflyIdleFix
                                 + "; actual=" + (shader == null ? 0 : shader.GetInstanceID())
                                 + "; lookup=" + (Shader.Find(name) == null ? 0 : Shader.Find(name).GetInstanceID())
                             );
+                        // Recheck the rejecting renderer first on the next pass.
+                        // No failure is cached: layer, visibility, enabled state,
+                        // materials and shader support are still read live.
+                        if (!windowsDepth && i != 0)
+                        {
+                            e.Renderers[i] = e.Renderers[0];
+                            e.Objects[i] = e.Objects[0];
+                            e.Renderers[0] = renderer;
+                            e.Objects[0] = rendererObject;
+                        }
                         return false;
                     }
                 }
