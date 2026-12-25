@@ -177,14 +177,7 @@ void RenderVertexPixels(VkPhysicalDevice physical, VkDevice device, VkQueue queu
         const bool alternating = std::strcmp(workload, "alternating") == 0;
         Require(changing || alternating || std::strcmp(workload, "same") == 0, "Unknown push workload");
         constexpr unsigned iterations = 200000;
-        const auto residentKiB = []() -> long {
-            std::ifstream status("/proc/self/status");
-            std::string label;
-            while (std::getline(status, label))
-                if (label.find("VmRSS:") == 0) return std::stol(label.substr(6));
-            return -1;
-        };
-        const auto before = residentKiB();
+        const auto before = ResidentKiB();
         const auto start = std::chrono::steady_clock::now();
         for (unsigned i = 0; i < iterations; ++i)
         {
@@ -193,7 +186,7 @@ void RenderVertexPixels(VkPhysicalDevice physical, VkDevice device, VkQueue queu
             vkCmdPushConstants(command, layout, VK_SHADER_STAGE_VERTEX_BIT, 4 * word, 4, &value);
         }
         const auto duration = std::chrono::steady_clock::now() - start;
-        const auto after = residentKiB();
+        const auto after = ResidentKiB();
         std::printf("PushBench %s %.3f ms %ld KiB\n", workload, std::chrono::duration<double, std::milli>(duration).count(),
                     before < 0 || after < 0 ? -1 : after - before);
     }

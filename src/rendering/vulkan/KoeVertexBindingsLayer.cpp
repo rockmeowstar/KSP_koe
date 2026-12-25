@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "../VertexBindingCache.h"
+#include "RecordingBindings.h"
 #include "PushConstants.h"
 #include <vulkan/vk_layer.h>
 #include <atomic>
@@ -27,7 +27,7 @@ struct Instance
 struct Recording
 {
     VkCommandPool pool;
-    koe::VertexBindingCache<VkBuffer> bindings;
+    koe::RecordingBindings<VkBuffer> bindings;
     std::unique_ptr<koe::PushConstants> push;
     bool active{};
 

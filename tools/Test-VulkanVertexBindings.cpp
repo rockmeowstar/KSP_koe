@@ -27,6 +27,15 @@ void Require(bool condition, const char* message)
     std::exit(2);
 }
 
+long ResidentKiB()
+{
+    std::ifstream status("/proc/self/status");
+    std::string label;
+    while (std::getline(status, label))
+        if (label.find("VmRSS:") == 0) return std::stol(label.substr(6));
+    return -1;
+}
+
 #include "fixtures/VulkanVertexPixels.h"
 #include "fixtures/VulkanDrawBatchPipelines.h"
 }
@@ -153,6 +162,18 @@ int main(int argc, char** argv)
     allocation.commandBufferCount = 1;
     allocation.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     VkCommandBuffer primary{}, secondary{};
+    if (std::getenv("KOE_TEST_RECORDINGS"))
+    {
+        std::vector<VkCommandBuffer> recordings(4096);
+        allocation.commandBufferCount = static_cast<std::uint32_t>(recordings.size());
+        auto before = ResidentKiB();
+        Check(vkAllocateCommandBuffers(device, &allocation, recordings.data()));
+        auto after = ResidentKiB();
+        std::printf("RecordingBench %u %ld KiB\n", allocation.commandBufferCount,
+                    before < 0 || after < 0 ? -1 : after - before);
+        vkFreeCommandBuffers(device, pool, allocation.commandBufferCount, recordings.data());
+        allocation.commandBufferCount = 1;
+    }
     Check(vkAllocateCommandBuffers(device, &allocation, &primary));
     allocation.level = VK_COMMAND_BUFFER_LEVEL_SECONDARY;
     Check(vkAllocateCommandBuffers(device, &allocation, &secondary));

@@ -6,11 +6,12 @@
 namespace koe
 {
 // Owner supplies the command buffer or encoder lifetime and all state invalidations.
-template<class Handle>
+template<class Handle, std::uint32_t Slots = 32>
 class VertexBindingCache
 {
 public:
-    static constexpr std::uint32_t capacity = 32;
+    static_assert(Slots > 0 && Slots <= 32, "Binding mask capacity");
+    static constexpr std::uint32_t capacity = Slots;
 
     bool unchangedFirst(Handle buffer, std::uint64_t offset) noexcept
     {

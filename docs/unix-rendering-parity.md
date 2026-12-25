@@ -4,7 +4,7 @@
 
 The local r10 archive has 794 ZIP entries. All 701 runtime manifest rows verified after extraction. This is a side-branch candidate for testing. The published 0.18.3 archive is the input to the candidate packer.
 
-The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Р В Р’В Р Р†Р вЂљРЎС™Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
+The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРЎв„ўР В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р вЂ Р В РІР‚С™Р РЋРЎС™720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
 
 | Check | Observation |
 | --- | --- |
@@ -112,6 +112,22 @@ Mesa llvmpipe, ten measured pairs per workload following one discarded warm-up p
 The extracted r12 layer also ran in the isolated Unity 6 Linux player with push filtering enabled. All 307,200 pixels matched plain Vulkan, layer-only Vulkan, vertex caching and OpenGL. In this 49-quad scene the layer observed 1,700 vertex binds, zero redundant binds and zero classic push commands. The alternating pattern above therefore has no demonstrated benefit for that scene. A renderer that streams data through a mapped uniform buffer requires different handling.
 
 Use `tools/Measure-VulkanPushConstants.sh` with two layer directories and the fixture directory. The performance run disables counters. Separate validation runs checked all three streams with counters on and the Khronos validation layer. The independent per-word reference in `tools/Test-VulkanPushConstants.cpp` matched one million writes under ASan and UBSan. These numbers describe CPU command recording on a software driver. They exclude KSP FPS and hardware VRAM.
+
+### Vulkan command buffer storage, r13
+
+A diagnostic-only build of the Unity grid observed 1,693 ordinary vertex bindings. 1,043 ended at slot zero and the other 650 fit in slots 0 through 3. The same run contained 2,845 descriptor binds with dynamic offsets and no calls to vkCmdUpdateBuffer. Counting exact repeated descriptor sequences including offsets yielded zero for the tracked sequences. Mapping calls alone cannot identify shader payloads.
+
+The shipping candidate keeps slots 0 through 3 inline. On the first wider bind the recording allocates a reusable bank for slots 4 through 31. Allocation failure invalidates cached state and forwards the original call. On x86-64 the inline cache went from 520 to 80 bytes. A recording using all slots can spend 16 bytes more than the old inline structure plus allocator bookkeeping. A million randomized comparisons with the original dense cache passed under ASan and UBSan. The extracted layer in the Linux Unity player returned all five matching frames and observed 1,702 vertex bindings without duplicates in push mode.
+
+Set `KOE_TEST_RECORDINGS=1` in the Linux vertex fixture to allocate 4,096 extra Vulkan command buffers in one call, sample the process RSS increase, then free the buffers. Ten pairs per case with alternating order after one warm-up pair on llvmpipe gave these medians. Timings are for the subsequent 200,000 binds after freeing the extra buffers.
+
+| Pattern | r12 RSS growth KiB | r13 RSS growth KiB | r12 ms | r13 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Repeated | 25,760 | 24,000 | 1.028 | 1.003 |
+| Mixed | 25,600 | 23,840 | 10.188 | 10.446 |
+| Changing | 25,760 | 23,920 | 19.562 | 19.955 |
+
+This stress case magnifies the memory cost of thousands of simultaneous command buffers. Actual savings scale with the number of command buffers owned by the game. The packaged layer remains optional.
 
 ## Candidate entry points
 
