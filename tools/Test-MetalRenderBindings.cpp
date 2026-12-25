@@ -47,6 +47,21 @@ int main()
     Cache nextPass;
     Require(nextPass.bindBuffer(Stage::Vertex, &buffer, 32, 2), "New encoder at the same address can rebind");
 
+    std::array<unsigned char, Cache::byteCapacity + 1> block{};
+    Cache alternating;
+    unsigned sent = 0;
+    for (unsigned i = 0; i < 10000; ++i)
+        sent += alternating.bindBytes(Stage::Vertex, block.data(), 64, i % 2);
+    Require(sent == 2, "Alternating 64-byte arguments need two sends");
+    Require(alternating.bindBytes(Stage::Vertex, block.data(), 128, 3), "Full bank replaces both slots");
+    Require(!alternating.bindBytes(Stage::Vertex, block.data(), 128, 3), "Full bank reuse");
+    Require(alternating.bindBytes(Stage::Vertex, block.data(), 64, 0), "Large write evicts first slot");
+    Require(alternating.bindBytes(Stage::Vertex, block.data(), 64, 1), "Large write evicts second slot");
+    Require(alternating.bindBytes(Stage::Vertex, block.data(), 65, 1), "65 bytes require both banks");
+    Require(alternating.bindBytes(Stage::Vertex, block.data(), 129, 1), "Oversize write passes through");
+    Require(alternating.bindBytes(Stage::Vertex, block.data(), 65, 1), "Oversize write invalidates old data");
+    std::cout << "Alternating blocks: " << sent << " sends for 10000 updates\n";
+
     using Tables = std::array<std::array<Binding, Cache::slotCount>, 2>;
     Tables reference{}, filtered{};
     Cache replay;

@@ -4,7 +4,7 @@
 
 The local r10 archive has 794 ZIP entries. All 701 runtime manifest rows verified after extraction. This is a side-branch candidate for testing. The published 0.18.3 archive is the input to the candidate packer.
 
-The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280×720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
+The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Г—720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
 
 | Check | Observation |
 | --- | --- |
@@ -14,8 +14,6 @@ The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe
 | Stock thermal projection | Linux loaded the paired features and the Unix SIMD module. The native projection passed 1,412 explicit reference comparisons at the pad and 1,380 after a diagnostic velocity change to Mach 2.07. The stock launch had no organic projection hits in the sampled interval. |
 | macOS | The universal dylib's Intel and Apple Silicon kernels passed both player capture sets in ABI emulation. Metal graphics, app signing policy and the live Apple player still require a Mac. |
 | Retooled | The Windows game assemblies called GetCurrentThread and GetFileInformationByHandle on Linux before the KOE router ran. A control without KOE reproduced the problem. Using the verified Linux native module and asset loader resolved the file call. The Windows load profiler still stopped at the thread API. Full Retooled scene coverage needs native game assemblies. |
-
-In the isolated Unity Mono replay, the median cost per eight-corner projection fell from 457.78 ns (scalar) to 57.63 ns (SIMD). Each of 50 paired samples replayed 1,380 captured inputs 20 times with alternating order. This measures only the projection kernel. Neither short flight window recorded a natural call before the explicit probe, so the replay establishes no in-game FPS gain.
 
 ### Stock and visual paths
 
@@ -49,7 +47,7 @@ The r6 archive below is retained as the pre-player baseline. The current candida
 | Stock loading budgets for PNG, DDS and terrain noise | Available RAM from `/proc/meminfo`, bounded by cgroup memory limits and pressure thresholds | Physical bytes and page counts from Darwin `sysctl`. The calculations were tested with both Intel and Apple Silicon page sizes |
 | Vertex binding reuse | Optional Vulkan layer, verified command recording and rendered pixels | A cross-compiled prototype caches calls through the public Metal render encoder API. Unity integration remains open |
 | EVE Wet Trees | Two reviewed OpenGL fragments compiled through Unity-style dynamic lookups | The OpenGL adapter is built for Intel and Apple Silicon. A Metal version needs compatible EVE shaders |
-| Scatterer Horizon Seam | Four reviewed OpenGL fragments compiled through Unity-style dynamic lookups | The OpenGL adapter is built for Intel and Apple Silicon. A Metal version needs compatible Scatterer shaders |
+| Scatterer Horizon Seam | Five reviewed OpenGL fragments compiled through Unity-style dynamic lookups | The OpenGL adapter is built for Intel and Apple Silicon. A Metal version needs compatible Scatterer shaders |
 | Firefly depth camera | Experimental managed Forward-camera path, opt-in with `KOE_UNIX_FIREFLY_DEPTH=1` | Same managed path where the renderer and the effect shaders are available |
 | SPVE ring texture tiles | Exact-mip atlas prototype compiled into a Unity AssetBundle for OpenGL and Vulkan | Unity built the Metal AssetBundle. Ring ownership integration is still required |
 | Waterfall | Managed effects and material lifetime paths. Optional native batching for the pinned Retooled stable Mono material setter | Same managed behavior and optional native batching, cross-compiled for Intel and Apple Silicon |
@@ -75,7 +73,7 @@ The installed EVE, Firefly and Deferred shader bundles contain D3D11 and OpenGL 
 | Vulkan offscreen raster | 64 exact RGBA pixels across two vertex buffer offsets and two push-constant values. Two duplicate pushes removed from four |
 | OpenGL shader admission | Six reviewed variants compiled. Disabled options and modified sources were forwarded unchanged. |
 | Linux Retooled Waterfall ABI probe | Exact ordered writes in Unity Mono. The synthetic 320,000-write case took 0.80 ms through the fixture's managed path and 0.34 ms through the batch |
-| Metal command-state replay | 1,000,000 matching operations, 27,663 skipped calls, and 1,328 bytes of state per encoder in a simulated command stream |
+| Metal command-state replay | 1,000,000 matching operations on x64 and emulated ARM64. Omitted calls rose from 27,663 to 27,888 and state fell from 1,328 to 1,312 bytes per encoder |
 | Translated point-light shaders | For each of the two variants, 12 draws grouped into one with a 64 KiB uniform bank or two with a 16 KiB bank. Both produced 2,560 identical RGBA pixels including 1,728 illuminated pixels in OpenGL 4.1. |
 | Native Vulkan point-light pipelines | The serial, 16 KiB and 64 KiB pipelines for both variants passed Khronos validation. The restricted route selected the serial and 16 KiB variants for both shaders. |
 | Portable shadow depth replay | 24 draws grouped into one, 27,648 identical depth pixels and 12,052 covered pixels in Mesa. All seven existing Rust packet tests passed. |
@@ -98,6 +96,8 @@ Use the ordinary launch for the managed texture paths. The optional OpenGL launc
 Run the wrappers with `sh GameData/KerbalOverEngineering/KoeUnixOpenGlLaunch.sh` or `sh GameData/KerbalOverEngineering/KoeLinuxVulkanLaunch.sh` from the game folder.
 
 The Linux OpenGL adapter uses an ELF audit companion for Unity's direct symbol queries, in addition to its GL procedure wrappers. The OpenGL and Waterfall Linux binaries have no dynamic `libstdc++` dependency and import only glibc symbols through version 2.16. The Vulkan layer uses the GNU C++ runtime and the loader's dynamic TLS descriptors. The macOS OpenGL adapter needs a player that offers OpenGL Core and loads the interposer. The two Apple native slices were cross-compiled and inspected as Mach-O binaries. Their attachment to real Unity players remains to be tested. Unity's Metal compiler and build pipeline validated the atlas bundle without opening the player. [Unity shader variant compiler](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/ShaderData.Pass.CompileVariant.html)
+
+The Metal prototype splits the same 128-byte payload per stage between two arguments of up to 64 bytes each. Larger writes through 128 bytes use the whole region. In the artificial alternating two-slot case only the first two of 10,000 writes needed dispatch. The old single-slot cache forwarded all 10,000. Run both `tools/Test-MetalRenderBindings.cpp` and `tools/Test-MetalDispatch.cpp` as separate C++17 programs. The second uses a mock Objective-C receiver and checks both stages, buffer replacement, invalidation and encoder lifetime. No Metal GPU timings are implied.
 
 The Metal argument-cache prototype requires an owner for each render encoder. The owner must invalidate cached slots for offset, range, and resource mutations and invalidate both tables after indirect execution. It stays outside the installable ZIP until it is connected to a Unity render path. [Metal render command encoder](https://developer.apple.com/documentation/metal/MTLRenderCommandEncoder?language=objc)
 
