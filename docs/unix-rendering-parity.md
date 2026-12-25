@@ -448,3 +448,41 @@ The filtered case removes the audit flag, sets `KOE_VK_BINDINGS_COUNTERS=1`,
 warm icon bank. Preserve log, capture and .tsv files and run
 `python tools/fixtures/check-zink-replay.py AUDIT FILTERED --managed`.
 The controller is test-only and is never put into the KOE runtime ZIP.
+
+### r24 full-resolution stock comparison
+
+Both sides load the same 0.18.3 candidate, stock KSP 1.12.5, Linux Unity
+2019.4.18f1 player fixture, 1280 x 720, texture quality 0, AA off. The fixture
+uses the isolated stock data with a Linux player and one stand-only first-pass
+adjustment for SpaceNavigator. Xvfb, llvmpipe, three CPU cores and a 10 GiB
+container cap apply. The observer records database readiness and menu readiness
+relative to the fixture's initialization. The process sampler records the whole
+player high-water mark and trims two seconds at both ends of steady flight.
+100 percent CPU is one logical core. The software renderer uses host RAM.
+
+| OpenGL cache | Database s | CPU to database s | Menu s | Peak RSS MiB | Flight median RSS MiB | Flight median anonymous MiB | Swap MiB | Flight CPU % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Disabled | 19.626 | 42.96 | 46.284 | 6515.14 | 5572.12 | 5465.74 | 0 | 211.87 |
+| Warm | 13.188 | 28.83 | 40.264 | 6511.66 | 5552.23 | 5446.51 | 0 | 211.98 |
+
+The warm run consumed the bank populated at texture quality 3. All 583 stock
+thumbnail requests hit, with zero misses and rejects. All 807 PNG records
+matched, including the readable raw payloads. The Unity texture counter was
+1,997,356,939 bytes at database readiness on both sides. This counter is not
+a physical GPU measurement. Managed usage at that instant was **higher** with
+replay, 164,515,840 vs 86,990,848 bytes. One pair supports a shorter load here,
+but does not establish a memory saving, flight speedup or a frame-rate result.
+
+Recheck from the repository with the original capture timestamps:
+
+```text
+python tools/fixtures/check-png-replay.py r24-full-off r24-full-warm --mode warm
+python tools/fixtures/check-ksp-resources.py r24-full-off r24-full-warm
+python tools/fixtures/check-unix-candidate.py BASE_R11.zip CANDIDATE_R24.zip --staged payload-r24
+```
+
+The offline ZIP check found 794 entries, 701 runtime payload hashes and
+11 changes against r11. The stock replacements cover the managed lifetime
+assembly, Firefly, vertex bindings and their indexes. The Linux Vulkan layer
+is the only other changed entry. The staged files matched all ZIP entries.
+The check of non-stock files is a byte comparison only.
