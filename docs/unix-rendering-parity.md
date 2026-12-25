@@ -275,3 +275,27 @@ and captured Mach 2.073 on Kerbin. The observed process high-water mark through
 capture was 3,293.46 MiB. The updated loading-policy guard (r23) also replayed all
 583 icons with the same inventory. The Vulkan and Metal paths require their own
 player verification.
+
+#### Matched flight pair, r23
+
+Same isolated payload on each run. The cache flag was off, then on with the prepared bank.
+Each player ran the same staged launch with the one-time vertical impulse and stopped
+after the flight capture. Each run reached Mach 2.073 with 353 parts, 60 sampled
+flight frames and 1,380 matching projection checks. The raw texture inventory matched.
+The PNG timing observer was present in both cases. No GL replay probe was attached.
+
+| Cache | Database s | Process CPU to database s | Menu s | Peak RSS MiB | Flight RSS median MiB | Anonymous median MiB | Swap MiB | Flight CPU % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 19.526 | 42.26 | 46.064 | 3298.58 | 2941.09 | 2835.05 | 0 | 212.11 |
+| Warm | 12.858 | 27.75 | 39.279 | 3295.93 | 2939.68 | 2833.45 | 0 | 212.46 |
+
+The two measured process RSS peaks were about 2.65 MiB apart. This pair supports
+faster loading. Flight CPU and memory are effectively flat within run-to-run noise.
+Both database callbacks reported 1,997,356,939 texture bytes. Software rendering
+charges graphics work to process CPU and memory. No hardware VRAM data was available.
+The median covers the flight-ready to capture interval with two seconds omitted
+at both boundaries. Run the read-only stand sampler
+`sh tools/fixtures/sample-ksp-resources.sh` in the background just before the player.
+Use `python tools/fixtures/check-ksp-resources.py RUN...` after exit on the
+100 Hz Linux fixture. Preserve the original .tsv modification times. CPU is process
+user plus system ticks as a percentage of one logical core.
