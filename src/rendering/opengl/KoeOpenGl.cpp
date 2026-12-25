@@ -89,9 +89,24 @@ bool CompilerAccepts(GLuint original, decltype(&glShaderSource) setSource, const
     return success == GL_TRUE;
 }
 
-bool CollectSource(GLsizei count, const GLchar* const* strings, const GLint* lengths, std::size_t limit, std::string& output)
+// Unity normally terminates the program with LF or with the closing brace.
+// Preserve the original matcher for split markers or trailing driver text.
+bool CandidateBody(std::string_view first, std::string_view last, std::size_t total, bool wet, bool horizon)
+{
+    const auto start = first.find(koe::CameraUniform);
+    if (start == first.npos) return first.size() != total;
+    auto size = total - start;
+    if (last.size() >= 2 && last.substr(last.size() - 2) == "\n}") ++size;
+    else if (last.size() < 3 || last.substr(last.size() - 3) != "\n}\n") return true;
+    using namespace koe::horizon;
+    return (wet && (size == koe::wetShort || size == koe::wetLong)) ||
+           (horizon && (size == LinuxBase || size == BaseA || size == ExtendedA || size == BaseB || size == ExtendedB));
+}
+
+bool CollectSource(GLsizei count, const GLchar* const* strings, const GLint* lengths, bool wet, bool horizon, std::string& output)
 {
     if (count <= 0 || count > 32 || !strings) return false;
+    const std::size_t limit = horizon ? 192000 : 40000;
     std::size_t sizes[32];
     std::size_t total = 0;
     for (GLsizei i = 0; i < count; ++i)
@@ -101,10 +116,8 @@ bool CollectSource(GLsizei count, const GLchar* const* strings, const GLint* len
         if (sizes[i] > limit - total) return false;
         total += sizes[i];
     }
-    if (total < 14572) return false;
-    // Reject unrelated single-source shaders before allocating a scratch
-    // string. A uniform may straddle two spans, so keep the multi-span path.
-    if (count == 1 && std::string_view(strings[0], total).find(koe::CameraUniform) == std::string_view::npos)
+    if (total < (wet ? koe::wetShort : koe::horizon::LinuxBase)) return false;
+    if (!CandidateBody({strings[0], sizes[0]}, {strings[count - 1], sizes[count - 1]}, total, wet, horizon))
         return false;
     output.reserve(total + 1);
     for (GLsizei i = 0; i < count; ++i) output.append(strings[i], sizes[i]);
@@ -134,7 +147,7 @@ void SetShaderSource(GLuint shader, GLsizei count, const GLchar* const* strings,
         try
         {
             std::string source;
-            if (CollectSource(count, strings, lengths, horizon ? 192000 : 40000, source))
+            if (CollectSource(count, strings, lengths, wet, horizon, source))
             {
                 const bool wetMatch = wet && koe::PatchWetSurface(source, Sha256Matches);
                 const bool horizonMatch = !wetMatch && horizon && koe::PatchHorizonSeam(source, Sha256Matches);

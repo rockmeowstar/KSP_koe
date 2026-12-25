@@ -27,16 +27,18 @@ T Resolve(const char* name)
     return entry;
 }
 
-void Test(PFNGLSHADERSOURCEPROC setSource, GLuint shader, const std::string& source, const char* signature, bool patched)
+void Test(PFNGLSHADERSOURCEPROC setSource, GLuint shader, const std::string& source, const char* signature, bool patched, bool single = false, std::size_t split = 0)
 {
     const auto get = Resolve<PFNGLGETSHADERIVPROC>("glGetShaderiv");
     const auto getSource = Resolve<PFNGLGETSHADERSOURCEPROC>("glGetShaderSource");
     const auto compile = Resolve<PFNGLCOMPILESHADERPROC>("glCompileShader");
     const auto log = Resolve<PFNGLGETSHADERINFOLOGPROC>("glGetShaderInfoLog");
     // Unity sends source fragments and explicit lengths on some GL drivers.
-    const char* parts[] = {source.data(), source.data() + source.size() / 2};
-    const GLint lengths[] = {static_cast<GLint>(source.size() / 2), static_cast<GLint>(source.size() - source.size() / 2)};
-    setSource(shader, 2, parts, lengths);
+    if (!split) split = source.size() / 2;
+    const char* parts[] = {source.data(), source.data() + split};
+    const GLint lengths[] = {static_cast<GLint>(split), static_cast<GLint>(source.size() - split)};
+    if (single) setSource(shader, 1, parts, nullptr);
+    else setSource(shader, 2, parts, lengths);
     GLint length = 0;
     get(shader, GL_SHADER_SOURCE_LENGTH, &length);
     Require(length > 0, "No GL shader source");
@@ -123,13 +125,24 @@ int main(int argc, char** argv)
         else if (other.size() >= 2 && other[other.size() - 2] == '}' && other.back() == '\n') other.pop_back();
         else Require(false, "Unexpected Unity shader terminator");
         Test(setSource, shader, other, signature, true);
+        Test(setSource, shader, other, signature, true, true);
+        Test(setSource, shader, source, signature, true, true);
+        const auto camera = source.find("_WorldSpaceCameraPos");
+        Require(camera != source.npos, "Missing camera marker");
+        Test(setSource, shader, source, signature, true, false, camera + 5);
+        Test(setSource, shader, other, signature, true, false, other.size() - 1);
+        auto sameLength = source;
+        const auto space = sameLength.find(' ', source.find("void main()"));
+        Require(space != source.npos, "Missing whitespace after main");
+        sameLength[space] = '\t';
+        Test(setSource, shader, sameLength, signature, false, true);
         const auto change = source.find("u_xlat", source.find("void main()"));
         Require(change != source.npos, "Missing fragment slope variable");
         source.insert(change, " ");
         Test(setSource, shader, source, signature, false);
         destroy(shader);
     }
-    Require(wetReplacements() == 4 && horizonReplacements() == static_cast<unsigned>(2 * (argc - 4)), "Unexpected variant replacement count");
+    Require(wetReplacements() == 12 && horizonReplacements() == static_cast<unsigned>(6 * (argc - 4)), "Unexpected variant replacement count");
     if (fixture) dlclose(fixture);
     dlclose(module);
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);

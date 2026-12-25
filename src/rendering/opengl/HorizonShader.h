@@ -32,19 +32,21 @@ constexpr Layout LinuxDepth{
     "u_xlat42", "u_xlat0.y", "u_xlat0.x", "u_xlat2.x", "u_xlat1.x", "u_xlat3"
 };
 
+enum : std::size_t { LinuxBase = 69646, BaseA = 69870, ExtendedA = 72463, BaseB = 69939, ExtendedB = 72512 };
+
 inline const Layout* FindLayout(std::string_view body, DigestMatches matches)
 {
     switch (body.size())
     {
-        case 69646:
+        case LinuxBase:
             return matches(body, "2107ce84c4f9dc5cba659bba68d55a9446d14dad0c025aff7034a2d515a66aed") ? &LinuxDepth : nullptr;
-        case 69870:
+        case BaseA:
             return matches(body, "743814e064ede2bd3c56f8fc39a3680eb28f6bddfc325902ee6d250bb3db078b") ? &LayoutA : nullptr;
-        case 72463:
+        case ExtendedA:
             return matches(body, "7cb7170f39ae3e50d45c817af0c5b23d420d9a570e3b6244e8b2efaa73795d35") ? &LayoutA : nullptr;
-        case 69939:
+        case BaseB:
             return matches(body, "4adf4611fe864fb790a5ac8ec3705d53e18d1865d1a28e3dc842505c56efbb5b") ? &LayoutB : nullptr;
-        case 72512:
+        case ExtendedB:
             return matches(body, "4287617821b7563e81edafeecf7f816ab207a7ad202f1101ca437886cd1ce340") ? &LayoutB : nullptr;
         default:
             return nullptr;

@@ -4,7 +4,7 @@
 
 The local r10 archive has 794 ZIP entries. All 701 runtime manifest rows verified after extraction. This is a side-branch candidate for testing. The published 0.18.3 archive is the input to the candidate packer.
 
-The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Г—720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
+The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Р“вЂ”720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
 
 | Check | Observation |
 | --- | --- |
@@ -26,6 +26,12 @@ The modded player's horizon counter moved from zero to one. The stand separately
 For the offline CPU check the captured 1,380 projections were replayed through the Linux Unity Mono host. In 50 alternating pairs of 20 passes the scalar C# reference took a median of 457.78 ns per projection and the managed-to-native SIMD route took 57.63 ns. The median paired ratio was 7.93. Each comparison includes the managed-to-native call. This ratio describes one kernel against a scalar reference. An in-game FPS change cannot be inferred because the direct stock gameplay counter was zero in the sampled interval.
 
 The modded run without KOE and the r10 run both captured the 353-part vehicle. Both kept the same dark tank appearance on this software-rendered Deferred stack. Neither logged a managed exception before the flight capture. Both reported a CrewHatchController UI exception during direct application shutdown. Four add-on binding errors and the missing audio device were also visible on the stand. The graphics scene uses a disposable user profile without sound.
+
+### OpenGL candidate r11
+
+The r11 ZIP replaces only the Linux OpenGL shared object and the universal macOS OpenGL library in r10. The adapter checks the possible body length before reserving a string. If the marker or terminator crosses a fragment boundary, it defers to the original full check. Digest verification and the trial compilation remain mandatory.
+
+The seven reference programs compiled both with and without a trailing LF, with a single span, with the input split in half, with the camera declaration split and with the closing character split. The tests also rejected equal-length edits. On the deliberately mismatched inputs (one extra space, one and two spans per program), the collector copied 775,474 bytes in 14 copies before the change and zero afterwards. These are avoided temporary source bytes in a synthetic test. They do not measure peak RAM.
 
 ### Replaying the checks
 
