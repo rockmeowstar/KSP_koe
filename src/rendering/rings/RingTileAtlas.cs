@@ -36,6 +36,8 @@ namespace Koe.Rendering
             this.repeatY = repeatY;
         }
 
+        internal bool RepeatX { get { return repeatX; } }
+        internal bool RepeatY { get { return repeatY; } }
         internal int TileCount { get { return tiles.Count; } }
         internal int PageCount { get { return pages.Count; } }
         internal IReadOnlyList<Mip> Levels { get { return levels; } }

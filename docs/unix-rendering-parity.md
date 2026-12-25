@@ -183,3 +183,34 @@ The Metal prototype splits the same 128-byte payload per stage between two argum
 The Metal argument-cache prototype requires an owner for each render encoder. The owner must invalidate cached slots for offset, range, and resource mutations and invalidate both tables after indirect execution. It stays outside the installable ZIP until it is connected to a Unity render path. [Metal render command encoder](https://developer.apple.com/documentation/metal/MTLRenderCommandEncoder?language=objc)
 
 The shadow experiment reuses `ShadowQueue.rs` and tests banked object transforms with synthetic geometry. The point-light fixture compares translated serial and instanced shaders using the existing 128-vector light records and five synthetic G-buffer textures. The smaller bank holds eight lights and fits the Vulkan 1.0 guaranteed uniform-buffer range. Build both profiles with `sh tools/Translate-DirectXShaders.sh OUTPUT_DIRECTORY` using vkd3d-compiler, SPIRV-Tools, and SPIRV-Cross. Both experiments stay outside the installable ZIP until Unity's real draw-state and replay boundaries can be qualified. [Vulkan required and roadmap limits](https://docs.vulkan.org/spec/latest/appendices/roadmap.html)
+
+### Ring atlas ownership and sampling
+
+The standalone Unity player now tests the compact sampler after its private source has
+been destroyed and one frame has elapsed. Two materials share one lease. An unrelated
+material, or a replaced atlas on either owner, vetoes the transfer before any sampler
+is cleared. Disposal preserves bindings set later by another owner. Only the fixture
+owns and destroys its source. KSPTextureLoader handles, material property blocks and
+other non-material references must be checked separately before retiring any game asset.
+
+| Original RGBA8 mip chain | Original bytes | Tiles + page bytes | OpenGL Core max error | Vulkan max error |
+| --- | ---: | ---: | ---: | ---: |
+| Dres ring | 71,797,840 | 1,520,256 | 1/255 | 1/255 |
+| Jool ring | 71,797,840 | 939,648 | 1/255 | 1/255 |
+
+These are logical GPU payloads, excluding driver alignment, staging allocations and
+frame buffers. The two-channel linear page texture stores a 16-bit tile index as two
+bytes. Both textures discard their CPU copies. The lab tested four scales per fixture
+at 512 × 256 (1,048,576 pixels per API), with no channel outside tolerance. Linux
+Unity 6 ran on Mesa llvmpipe in Docker. Metal vertex and fragment stages compiled
+in the editor. The lease also compiled against the stock 1.12.5 managed assemblies.
+The Unity 6 test shader is not a shipping Unity 2019 Kopernicus replacement.
+
+For an isolated Unity project copy RingTileAtlas.cs, RingAtlasLease.cs and
+RingTileSampling.hlsl from src/rendering/rings and RingReadback.shader and
+RingPlayer.cs from tools/fixtures to Assets. Use BuildRingPlayer.Build with Linux
+build support, set KOE_RING_FIXTURES to the directory with the two local
+*.mips.gz files (little-endian level count, width, height and RGBA8 bytes per
+level). Run the player sequentially with -force-glcore and -force-vulkan and
+-logFile pointing to glcore.log and vulkan.log respectively. Check both logs
+with `python tools/fixtures/verify-ring-player.py LOG_DIRECTORY`.
