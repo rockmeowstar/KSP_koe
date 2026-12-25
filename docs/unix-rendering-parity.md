@@ -4,7 +4,7 @@
 
 The local r10 archive has 794 ZIP entries. All 701 runtime manifest rows verified after extraction. This is a side-branch candidate for testing. The published 0.18.3 archive is the input to the candidate packer.
 
-The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Р В РІР‚СљР Р†Р вЂљРІР‚Сњ720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
+The stand used an isolated Linux x64 Unity 2019.4.18f1 player with Mesa llvmpipe and Xvfb at 1280Р В Р’В Р Р†Р вЂљРЎС™Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ720. The player, UnityPlayer and Mono matched the Linux 1.12.5 checksums. Local Windows stock data supplied the game assemblies and content. A fixture-only firstpass copy selected the game's no-device SpaceNavigator implementation because the Windows COM device constructor aborts Linux Mono even in the control. The original installation was mounted read-only. This setup exercises Linux native loading and managed platform selection. It cannot validate the whole native Linux distribution or physical GPU performance.
 
 | Check | Observation |
 | --- | --- |
@@ -108,6 +108,8 @@ Mesa llvmpipe, ten measured pairs per workload following one discarded warm-up p
 | Same word and value | 1.305 | 1.316 | 0 | 0 |
 | Alternating unchanged words | 16.154 | 1.397 | 37,440 | 0 |
 | Value changes each call | 16.532 | 16.248 | 37,440 | 37,440 |
+
+The extracted r12 layer also ran in the isolated Unity 6 Linux player with push filtering enabled. All 307,200 pixels matched plain Vulkan, layer-only Vulkan, vertex caching and OpenGL. In this 49-quad scene the layer observed 1,700 vertex binds, zero redundant binds and zero classic push commands. The alternating pattern above therefore has no demonstrated benefit for that scene. A renderer that streams data through a mapped uniform buffer requires different handling.
 
 Use `tools/Measure-VulkanPushConstants.sh` with two layer directories and the fixture directory. The performance run disables counters. Separate validation runs checked all three streams with counters on and the Khronos validation layer. The independent per-word reference in `tools/Test-VulkanPushConstants.cpp` matched one million writes under ASan and UBSan. These numbers describe CPU command recording on a software driver. They exclude KSP FPS and hardware VRAM.
 

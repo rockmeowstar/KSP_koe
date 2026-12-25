@@ -61,6 +61,12 @@ public sealed class UnixGraphicsScene : MonoBehaviour
         var values = new long[3];
         read?.Invoke(values);
         Debug.Log("KOE_FIXTURE inspected=" + values[0] + " duplicate=" + values[1] + " forwarded=" + values[2]);
+        if (layer != IntPtr.Zero && Environment.GetEnvironmentVariable("KOE_VK_PUSH_CONSTANTS") == "1")
+        {
+            var pushes = new long[3];
+            Export<Read>("KoeReadPushConstants")(pushes);
+            Debug.Log("KOE_FIXTURE pushes=" + pushes[0] + " omitted=" + pushes[1]);
+        }
         File.WriteAllBytes(Path.Combine(Environment.GetEnvironmentVariable("KOE_FIXTURE_OUTPUT"), "grid.png"), image.EncodeToPNG());
         if (layer != IntPtr.Zero) dlclose(layer);
         Application.Quit(0);

@@ -13,19 +13,21 @@ test ! -e saves
 grep -aq 'UnixGraphicsScene' KSP_Data/Managed/Assembly-CSharp.dll
 unset KOE_VK_BINDINGS_LAYER KOE_FIXTURE_CACHE KOE_VK_PUSH_CONSTANTS KOE_VK_BINDINGS_AUDIT
 export KOE_VK_BINDINGS_COUNTERS=1
-for mode in plain layer cache gl; do
+for mode in plain layer cache push gl; do
     export KOE_FIXTURE_OUTPUT="$evidence/$mode"
     mkdir "$KOE_FIXTURE_OUTPUT"
     log="$KOE_FIXTURE_OUTPUT/player.log"
     set -- -noaudio -screen-width 640 -screen-height 480 -screen-fullscreen 0 -logFile "$log"
     case "$mode" in
         plain) ./KSP.x86_64 -force-vulkan -force-device-index 0 "$@" ;;
-        layer|cache)
+        layer|cache|push)
             if [ "$mode" = cache ]; then export KOE_FIXTURE_CACHE=1; fi
+            if [ "$mode" = push ]; then export KOE_FIXTURE_CACHE=1 KOE_VK_PUSH_CONSTANTS=1; fi
             sh GameData/KerbalOverEngineering/KoeLinuxVulkanLaunch.sh -force-vulkan -force-device-index 0 "$@" ;;
-        gl) sh GameData/KerbalOverEngineering/KoeUnixOpenGlLaunch.sh "$@" ;;
+        gl) unset KOE_FIXTURE_CACHE KOE_VK_PUSH_CONSTANTS; sh GameData/KerbalOverEngineering/KoeUnixOpenGlLaunch.sh "$@" ;;
     esac
     grep '^KOE_FIXTURE' "$log"
+    if [ "$mode" = push ]; then grep -q "^KOE_FIXTURE pushes=" "$log"; fi
     test -s "$KOE_FIXTURE_OUTPUT/grid.png"
     if [ "$mode" = gl ]; then
         grep -q '^KOE_FIXTURE backend=OpenGLCore' "$log"
@@ -51,8 +53,8 @@ def pixels(mode):
 reference = pixels("plain")
 if reference.getpixel((320, 240)) == reference.getpixel((0, 0)):
     raise SystemExit("Missing foreground")
-for mode in ("layer", "cache", "gl"):
+for mode in ("layer", "cache", "push", "gl"):
     if pixels(mode).tobytes() != reference.tobytes():
         raise SystemExit(f"{mode}: grid differs")
-print("PASS: all four frames agree at 640x480")
+print("PASS: all five frames agree at 640x480")
 PY
