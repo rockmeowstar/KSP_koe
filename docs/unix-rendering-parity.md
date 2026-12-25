@@ -346,3 +346,41 @@ of 250,000 calls after three warmups. Each call stages four vec4s.
 The readback path costs more than the original on this driver, and the unguarded
 path does extra work if every payload changes. No game-wide optimization is enabled
 from this test. ARM64 execution of a CPU reference does not test the macOS driver.
+
+### Portable shadow submissions on captured stock meshes
+
+The Linux 1.12.5 stock player executed the Rust queue through its C ABI and
+uploaded the resulting immutable Unity mesh. A separate isolated replay tested
+the portable caster and the instance-index variant. Neither fixture changes
+camera rendering or replaces the game's shadow queue.
+
+| Test | Result |
+| --- | --- |
+| In-game offscreen material probe | 24 ordinary submissions versus four groups sharing four mesh identities. 6,373 covered pixels and zero differing RGBA values in the 384 x 384 output |
+| Admission boundary | The original draws used 24 material instances. The proof used one private copy for both sides, with the same shader and pass. The renderer reported no named ShadowCaster pass. Real draws cannot be merged by shader alone |
+| Stock capture | 18,235 vertices, 61,854 indices. Native queue to sealed mesh took 4,218 microseconds once, including the first call |
+| Extra packed geometry | 510,580 vertex bytes and 247,416 index bytes versus 110,460 bytes of unique position/normal/16-bit triangle streams. Instancing reuses the original meshes |
+| Linux Unity 6.0+ replay | 512 x 512 on software OpenGL Core and Vulkan. Serial, packed and instanced outputs were identical for all pixels including 10,132 covered ones. Overlapping test objects, state boundaries, capacity limits and transform-only refresh also passed |
+| Metal compiler | All three shader variants produced nonempty vertex and fragment programs. No Apple GPU or macOS KSP draw was exercised |
+
+The 24-draw reference, one merged bank and four instance groups recorded 2,204,
+272 and 268 command bytes respectively in the standalone player. These are
+command buffer sizes, not total GPU allocations. With the driver drained by a
+one-pixel readback every eight passes, nine rotating rounds gave 13.84/14.02/14.09
+ms for OpenGL and 14.87/14.66/14.65 ms for Vulkan in the identity replay.
+The command submission reduction did not establish a real FPS win. Keep serial
+dispatch for unreviewed passes and mutable geometry. Submit an instance set only
+for shared meshes in a single explicitly owned, order-independent depth pass with
+a retained instancing variant. The managed proof owns the commands. The native
+bank requires its own shader, and the sealed mesh must outlive command execution.
+
+For a repeat, use the isolated KSP scene smoke with UnixShadowCapture.cs, both
+managed shadow classes, /unsafe and a local release build of the Rust queue. The
+stock vessel trace stays in the stand. Run `tools/fixtures/stage-unity-shadow-bank.sh`
+against an empty Unity 6000.6.5f1 fixture with Linux build support. Set Graphics
+Settings instancing stripping to Keep All in the fixture. Auto mode removed the
+instanced pass in the empty project and failed the pixel check on both APIs.
+Run the printed build command, then set `KOE_SHADOW_FIXTURES` to the local directory
+containing geometry.bin in the Linux player. Capture `glcore.log` and `vulkan.log`
+in sequence. Check them with `python tools/fixtures/check-shadow-replay.py KSP_RUN PLAYER_RUN`.
+Never distribute the stock trace or Unity player data with the plugin.
