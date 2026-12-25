@@ -486,3 +486,48 @@ The offline ZIP check found 794 entries, 701 runtime payload hashes and
 assembly, Firefly, vertex bindings and their indexes. The Linux Vulkan layer
 is the only other changed entry. The staged files matched all ZIP entries.
 The check of non-stock files is a byte comparison only.
+
+### r24 full-quality translated Vulkan control
+
+Same r24 ZIP, observation plugin and layer counters on both sides, no PNG
+replay. The stock GLCore player used Zink over Mesa software Vulkan.
+The audit explicitly selected disabled forwarding optimization through the
+stand controller, leaving instrumentation on. The managed case called the
+packaged feature through the isolated controller. This tests the backend
+decision and native execution, not menu activation on a retail machine.
+
+| Layer mode | Examined | Duplicates skipped | Forwarded | Peak RSS MiB | Median flight RSS MiB | Median flight anonymous MiB | Peak swap MiB | Flight CPU % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Observe | 150946 | 0 | 150946 | 6834.46 | 6039.95 | 5932.64 | 0 | 208.85 |
+| Managed | 150534 | 152 | 150382 | 6843.14 | 6059.19 | 5951.20 | 0 | 208.53 |
+
+The control recorded 152 duplicate candidates. Each arm had zero push
+commands. Both had identical boot settings, PNG inventories, 353 parts,
+1,380/1,380 matching projections and a Mach 2.0734 capture at 2.04 seconds
+of simulated time. The 60 diagnostic frames have different CPU render times.
+Mean absolute RGB errors for the two flight captures were 0.550, 0.547,
+0.503 on the 0-255 scale. Dynamic elements can vary. Peak RSS rose by
+8.68 MiB and median flight RSS by 19.24 MiB in this pair. Keep this path
+opt-in. The 0.10% command reduction alone does not justify a performance claim.
+
+```text
+python tools/fixtures/check-zink-replay.py r24-zfull-audit r24-zfull-managed --managed --paired
+python tools/fixtures/check-png-replay.py r24-zfull-audit r24-zfull-managed --mode disabled
+python tools/fixtures/check-ksp-resources.py r24-zfull-audit r24-zfull-managed
+```
+
+The paired gate rejects diverging settings, missing stages, incomplete samples,
+projection failures and different physics endpoints. Negative controls changed
+the hit count, flight speed and sample count separately. All three were rejected.
+
+### Metal receiver isolation
+
+The mock in tools/Test-MetalDispatch.cpp now records the arguments that reach
+each of two interleaved render encoders independently. It checks the value
+after every pair of writes, including changed offsets above 32 bits, changes
+to the same byte array, inline payloads outside the cache, both stages, all
+31 slots and periodic indirect invalidation. These inputs test dispatch
+bookkeeping only, not valid GPU memory ranges. On x86-64 and QEMU AArch64
+each run forwarded 121,779 of 200,000 writes with no state mismatch. The
+million-operation reference replay and the captured 24-matrix bank passed
+on both architectures. No Apple driver or native Metal player was involved.

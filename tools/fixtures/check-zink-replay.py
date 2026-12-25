@@ -1,6 +1,7 @@
 """Validate an audit and a filtered flight on the stock Linux Zink stand."""
 from pathlib import Path
 import argparse
+import math
 import re
 
 
@@ -38,11 +39,48 @@ def verify(path, filtering, managed=False):
           "forwarded",sent,"saved",seen-sent,"push",constants,"push_saved",omitted)
 
 
+def flight_signature(path):
+    """Require the controlled launch, independent of wall-clock timing."""
+    rows = (path / "scenes.tsv").read_text().splitlines()
+    events = [line.split(" ", 1)[1] for line in rows]
+    selected = []
+    for key in ("flight-ready ", "stage-activated", "injected-vertical-speed=", "flight-frames=",
+                "met=", "projection-checks=", "flight-captured"):
+        matches = [i for i, event in enumerate(events) if event.startswith(key)]
+        if len(matches) != 1 or (selected and matches[0] <= selected[-1]):
+            raise ValueError(f"{path}: missing, duplicated or unordered {key}")
+        selected.append(matches[0])
+    ready, _, impulse, frames, flight, projection, _ = [events[i] for i in selected]
+    checks = re.fullmatch(r"projection-checks=(\d+) hits=(\d+) bytes=(\d+)", projection)
+    if not checks or int(checks[1]) == 0 or checks[1] != checks[2] or int(checks[3]) == 0:
+        raise ValueError(f"{path}: failed projection checks")
+    quantities = dict(item.split("=", 1) for item in flight.split())
+    physics = tuple(float(quantities[k]) for k in ("met", "altitude", "speed", "mach"))
+    if not all(math.isfinite(v) for v in physics) or physics[0] <= 0 or physics[3] <= 1:
+        raise ValueError(f"{path}: missing supersonic capture")
+    settings = (path / "boot-settings.cfg").read_bytes()
+    if not settings or frames != "flight-frames=60":
+        raise ValueError(f"{path}: expected full diagnostic window and boot settings")
+    return (settings, events[0], ready, impulse, frames, projection), physics
+
+
+def compare_flights(audit, filtered):
+    left, control = flight_signature(audit)
+    right, candidate = flight_signature(filtered)
+    if left != right or any(abs(a - b) > eps for a, b, eps in
+                            zip(control, candidate, (0.001, 0.1, 0.1, 0.001))):
+        raise ValueError("Different player, settings, launch, projection or physics endpoint")
+    print("Matched launch and settings, 60 frames, controlled supersonic endpoint")
+
+
 if __name__ == "__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--managed",action="store_true", help="Require the packaged Zink backend")
     parser.add_argument("audit",type=Path)
     parser.add_argument("filtered",type=Path)
+    parser.add_argument("--paired", action="store_true", help="Require the same staged launch and physics endpoint")
     args=parser.parse_args()
     verify(args.audit,False)
     verify(args.filtered,True,args.managed)
+    if args.paired:
+        compare_flights(args.audit, args.filtered)

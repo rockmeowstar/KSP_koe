@@ -19,9 +19,49 @@ static void* lookup(const char* name)
     std::abort();
 }
 
+// Simulate an encoder by storing the state actually received, independently
+// of the cache's replacement policy. Every requested write must be visible
+// immediately, even across encoder changes and indirect state invalidation.
+struct RecordedArgument
+{
+    bool live = false;
+    const void* buffer = nullptr;
+    std::size_t length = 0;
+    unsigned char bytes[1600]{};
+};
+
+struct Recording
+{
+    RecordedArgument slots[2][31];
+    unsigned sends = 0;
+};
+
+static void observe(Recording& state, void* selector, const void* value,
+                    std::size_t length, std::size_t slot)
+{
+    unsigned op = 0;
+    while (op < 4 && selector != &calls[op]) ++op;
+    if (op == 4 || slot >= 31 || !value) std::abort();
+    auto& received = state.slots[op % 2][slot];
+    received.live = true;
+    received.length = length;
+    received.buffer = op < 2 ? value : nullptr;
+    if (op >= 2)
+    {
+        if (length > sizeof(received.bytes)) std::abort();
+        std::memcpy(received.bytes, value, length);
+    }
+    ++state.sends;
+}
+
 static void record(void* target, void* selector, const void* value, std::size_t length, std::size_t slot)
 {
-    if (target != &calls || !value || slot > 1 || (length != 32 && length != 1536 && length != 192)) std::abort();
+    if (target != &calls)
+    {
+        observe(*static_cast<Recording*>(target), selector, value, length, slot);
+        return;
+    }
+    if (!value || slot > 1 || (length != 32 && length != 1536 && length != 192)) std::abort();
     ++*static_cast<unsigned*>(selector);
 }
 
@@ -119,8 +159,61 @@ static int CheckTransforms(const char* path)
     return 0;
 }
 
+static int CheckInterleavedEncoders()
+{
+    Recording first{}, second{};
+    Recording* states[] = {&first, &second};
+    Pass* passes[] = {KoeBeginMetalBindings(&first), KoeBeginMetalBindings(&second)};
+    if (!passes[0] || !passes[1]) return 24;
+    unsigned char payload[1600]{};
+    unsigned char buffers[4]{};
+    const std::size_t lengths[] = {4, 32, 64, 68, 128, 132, 192, 256, 1536, 1600};
+    std::uint32_t seed = 0x4b4f45;
+    auto next = [&seed]() {
+        seed = seed * 1664525u + 1013904223u;
+        return seed >> 8;
+    };
+    for (unsigned i = 0; i < 100000; ++i)
+    {
+        const unsigned lane = next() % 2;
+        auto& state = *states[lane];
+        auto pass = passes[lane];
+        const unsigned stage = next() % 2;
+        const unsigned slot = i % 7 ? next() % 3 : next() % 31;
+        auto& received = state.slots[stage][slot];
+        if (i % 97 == 0)
+        {
+            // The encoder was mutated through an indirect call.
+            for (auto& table : state.slots)
+                for (auto& entry : table) entry.live = false;
+            KoeInvalidateMetalBindings(pass);
+        }
+        if (next() % 3 == 0)
+        {
+            auto buffer = buffers + next() % 4;
+            const std::size_t offset = (std::size_t{1} << 32) * (next() % 2) + 256 * (next() % 3);
+            KoeSetMetalBuffer(pass, stage, buffer, offset, slot);
+            KoeSetMetalBuffer(pass, stage, buffer, offset, slot);
+            if (!received.live || received.buffer != buffer || received.length != offset) std::abort();
+        }
+        else
+        {
+            const auto length = lengths[next() % 10];
+            if (next() % 4 == 0) payload[next() % length] ^= 1;
+            KoeSetMetalBytes(pass, stage, payload, length, slot);
+            KoeSetMetalBytes(pass, stage, payload, length, slot);
+            if (!received.live || received.buffer || received.length != length || std::memcmp(payload, received.bytes, length))
+                std::abort();
+        }
+    }
+    for (auto pass : passes) KoeEndMetalBindings(pass);
+    std::cout << "Interleaved Metal receivers: writes=200000 forwarded=" << first.sends + second.sends << '\n';
+    return 0;
+}
+
 int main(int argc, char** argv)
 {
+    if (int result = CheckInterleavedEncoders()) return result;
     unsigned char bytes[32]{};
     if (KoeBeginMetalBindings(nullptr)) return 1;
     for (unsigned pass = 0; pass < 2; ++pass)
