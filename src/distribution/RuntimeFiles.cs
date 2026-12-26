@@ -69,6 +69,70 @@ namespace Koe.Distribution
         }
     }
 
+    // Windows KSP under Proton still reports WindowsPlayer and D3D11.
+    // Filter both the plugin and its optional payload before runtime staging.
+    internal static class WineD3D11Policy
+    {
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", ExactSpelling = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern IntPtr GetModuleHandleW(string name);
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", ExactSpelling = true, CharSet = System.Runtime.InteropServices.CharSet.Ansi)]
+        private static extern IntPtr GetProcAddress(IntPtr module, string name);
+
+        internal static bool Detected()
+        {
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("STEAM_COMPAT_DATA_PATH")) ||
+                !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WINEPREFIX"))) return true;
+            try
+            {
+                var module = GetModuleHandleW("ntdll.dll");
+                return module != IntPtr.Zero && GetProcAddress(module, "wine_get_version") != IntPtr.Zero;
+            }
+            catch (DllNotFoundException) { return false; }
+            catch (EntryPointNotFoundException) { return false; }
+        }
+
+        // Only one backend can be isolated per diagnostic run. Unknown values
+        // (including "all") leave all four disabled.
+        internal static string DiagnosticGroup()
+        {
+            switch (Environment.GetEnvironmentVariable("KOE_PROTON_TEST"))
+            {
+                case "shadow": return "shadow";
+                case "cache": return "cache";
+                case "vertex": return "vertex";
+                case "tiles": return "tiles";
+                default: return "off";
+            }
+        }
+
+        internal static string CacheKey(string digest, string probe)
+        {
+            // A Windows or earlier diagnostic cache may still contain loadable
+            // optional payloads, even when the current manifest omits them.
+            using (var hash = SHA256.Create())
+            {
+                var bytes = System.Text.Encoding.ASCII.GetBytes(digest + ":wine-d3d11-v1:" + probe);
+                return BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+            }
+        }
+
+        internal static string Group(string relative)
+        {
+            switch (relative)
+            {
+                case "Plugins/SOE.KoeCandidate.Rendering.ShadowDrawBatching.dll": return "shadow";
+                case "Plugins/StockTextureCacheBootstrap.dll":
+                case "PluginData/SoeTextureCacheD3D11.dll": return "cache";
+                case "PluginData/Payloads/VertexBindingsFeature.dll.bin":
+                case "PluginData/Payloads/SoeVertexBindings.dll": return "vertex";
+                case "Plugins/KOE.PlanetRingMemory.dll":
+                case "PluginData/RingTiles/KOE.SharedTextureTiles.dll.bin": return "tiles";
+                default: return null;
+            }
+        }
+    }
+
     sealed class RuntimeFiles
     {
         const string Index = "files.tsv";
@@ -137,10 +201,25 @@ namespace Koe.Distribution
 
             string index = Path.Combine(source, Index);
             string digest = Checksum(index);
-            string target = Path.Combine(laneRoot, digest.Substring(0, 16));
-            bool switching = !File.Exists(active) || File.ReadAllText(active).Trim() != digest;
+            bool wine = stock && host == RuntimeHost.Windows && WineD3D11Policy.Detected();
+            string probe = wine ? WineD3D11Policy.DiagnosticGroup() : null;
+            string cacheKey = wine ? WineD3D11Policy.CacheKey(digest, probe) : digest;
+            string target = Path.Combine(laneRoot, cacheKey.Substring(0, 16));
+            bool switching = !File.Exists(active) || File.ReadAllText(active).Trim() != cacheKey;
             var entries = ReadIndex(index, target);
             entries.RemoveAll(entry => !RuntimePlatformPolicy.StagesFile(host, entry.Relative));
+            if (wine)
+            {
+                var skipped = new List<string>();
+                entries.RemoveAll(entry => {
+                    string group = WineD3D11Policy.Group(entry.Relative);
+                    if (group == null || group == probe) return false;
+                    skipped.Add(Path.GetFileName(entry.Relative));
+                    return true;
+                });
+                UnityEngine.Debug.LogWarning("[KOE Runtime] Wine/Proton detected. Skipping D3D11 modules: " +
+                    string.Join(", ", skipped.ToArray()));
+            }
             bool installed = !Directory.Exists(target) &&
                 Install(source, mod, laneRoot, target, active, index, entries);
 
@@ -178,7 +257,7 @@ namespace Koe.Distribution
             if (repairIndex) CopyVerified(index, cachedIndex, digest);
             ShareStockAssets(mod, target, stock ? entries : null, potatoBudget);
             if (switching)
-                WriteAtomically(active, temporary => File.WriteAllText(temporary, digest));
+                WriteAtomically(active, temporary => File.WriteAllText(temporary, cacheKey));
             return files;
         }
 
