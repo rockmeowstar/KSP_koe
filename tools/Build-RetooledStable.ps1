@@ -69,6 +69,7 @@ $files = (SourceFiles $integration @('OptionsWindow', 'StartupOptions', 'Optimiz
     'src/retooled/flight-passes/RetooledProjectionKernel.cs',
     'src/retooled/flight-passes/RetooledRadiantGraph.cs',
     'src/retooled/RetooledFarTextureRoute.cs',
+    'src/flight-crew/CrewResourceMassOptimization.cs',
     'src/stock-features/deltav-priority-fuel-withdrawal/PartSetPullMath.cs',
     'src/stock-features/deltav-priority-fuel-withdrawal/FuelPullMath.cs')
 Build 'KOE.Retooled.Options.dll' $files 'KOE_RETOOLED,SOE_CLOUD_RELEASE,KOE_RETOOLED_STABLE_FAR'

@@ -38,10 +38,18 @@ internal static class PhysicsWorkerPoolTest
     private static void Stress()
     {
         Require(PhysicsWorkerPool.SelectLaneCount(160, 1) == 1, "Single CPU lane");
-        Require(PhysicsWorkerPool.SelectLaneCount(353, 2) == 2, "Two CPU lanes");
+        Require(PhysicsWorkerPool.SelectLaneCount(353, 2) == 1, "Dual-logical-CPU reserve");
+        Require(PhysicsWorkerPool.SelectLaneCount(353, 3) == 2, "Three-logical-CPU reserve");
+        Require(PhysicsWorkerPool.SelectLaneCount(160, 8) == 1, "Small batch skips worker dispatch");
+        Require(PhysicsWorkerPool.SelectLaneCount(255, 24) == 1, "Small batch remains serial on a large CPU");
+        Require(PhysicsWorkerPool.SelectLaneCount(256, 4) == 2, "First eligible batch reserves two logical CPUs");
         Require(PhysicsWorkerPool.SelectLaneCount(353, 20) == 3, "Standard craft lane budget");
         Require(PhysicsWorkerPool.SelectLaneCount(961, 20) == 3, "Large craft lane budget");
         Require(PhysicsWorkerPool.SelectLaneCount(2000, 20) == 4, "Additional work amortizes another lane");
+        Require(PhysicsWorkerPool.SelectNativeLaneCount(512, 20, 513) == 1, "Small native call stays on the caller");
+        Require(PhysicsWorkerPool.SelectNativeLaneCount(800, 20, 1024) == 1, "Retooled native split threshold");
+        Require(PhysicsWorkerPool.SelectNativeLaneCount(2000, 2, 513) == 1, "Native call reserves a logical CPU");
+        Require(PhysicsWorkerPool.SelectNativeLaneCount(2000, 20, 513) == 4, "Large native batch uses four lanes");
         for (int life = 0; life < 4; life++)
         {
             using (var pool = new PhysicsWorkerPool())

@@ -53,6 +53,7 @@ namespace Soe.Menu
         internal const string FarVoxelEdges = "far-voxel-edge-precompute";
         internal static readonly string[] Keys = {
             "physics", "parts", "rendering", "loading", "terrain", "portraits", "save-load", PhysicsAcceleration,
+            MultiCorePhysics, SimdHeatProjection,
             "community-loading", "community-textures",
             "far-aerodynamics", "far-geometry", "far-integration", "far-textures", FarAcceleration,
 #if KOE_RETOOLED
@@ -239,8 +240,10 @@ namespace Soe.Menu
         {
             switch (key)
             {
-                case MultiCorePhysics: case RadiantVisibilityGraph: case AeroPowerCache:
-                case SimdHeatProjection: case ShockConvectionCache: case RealPriorityFuel:
+                case MultiCorePhysics: case SimdHeatProjection:
+                    return Running[PhysicsAcceleration] && Running[key];
+                case RadiantVisibilityGraph: case AeroPowerCache:
+                case ShockConvectionCache: case RealPriorityFuel:
                 case CollisionBodyCache:
                     key = PhysicsAcceleration;
                     break;

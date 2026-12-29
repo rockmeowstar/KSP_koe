@@ -10,6 +10,7 @@ namespace Soe.Menu
     {
         private const int MaximumLanes = 8;
         private const int PartsPerLane = 512;
+        private const int SmallBatchParts = 256;
         private const int MinimumChunk = 16;
         private readonly int owner = Thread.CurrentThread.ManagedThreadId;
         private readonly List<Worker> workers = new List<Worker>();
@@ -21,11 +22,22 @@ namespace Soe.Menu
 
         internal static int SelectLaneCount(int partCount, int logicalProcessors)
         {
-            int available = logicalProcessors < 2 ? 1 : Math.Max(2, Math.Min(MaximumLanes, logicalProcessors - 2));
-            // Match the old three-lane budget on ordinary craft. Extra lanes
-            // are worthwhile only when enough projection work can amortize them.
+            if (partCount < SmallBatchParts) return 1;
             int needed = Math.Max(3, partCount / PartsPerLane + 1);
-            return Math.Min(available, needed);
+            return Math.Min(AvailableLanes(logicalProcessors), needed);
+        }
+
+        internal static int SelectNativeLaneCount(int partCount, int logicalProcessors, int minimumParallelParts)
+        {
+            if (partCount < minimumParallelParts) return 1;
+            int needed = partCount < 768 ? 2 : partCount < 1536 ? 3 : 4;
+            return Math.Min(AvailableLanes(logicalProcessors), needed);
+        }
+
+        private static int AvailableLanes(int logicalProcessors)
+        {
+            int reserved = logicalProcessors >= 4 ? 2 : 1;
+            return Math.Min(MaximumLanes, Math.Max(1, logicalProcessors - reserved));
         }
 
         internal void Run(int itemCount, int lanes, Action<int, int> body)
@@ -44,7 +56,7 @@ namespace Soe.Menu
 
             EnsureWorkers(lanes - 1);
             count = itemCount;
-            chunk = Math.Max(MinimumChunk, (itemCount - 1) / (lanes * 4) + 1);
+            chunk = Math.Max(MinimumChunk, (itemCount - 1) / (lanes * 2) + 1);
             next = 0;
             error = null;
             calculate = body;

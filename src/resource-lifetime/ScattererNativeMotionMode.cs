@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -6,6 +7,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Threading.Tasks;
 using HarmonyLib;
 using Soe.Menu;
 using UnityEngine;
@@ -38,15 +40,40 @@ namespace KerbalOverEngineering
         private static extern IntPtr GetModuleHandleW(string name);
 #endif
 
-        private void Awake()
+        private IEnumerator Start()
+        {
+            try
+            {
+                if (!StartupOptions.Enabled("scatterer-motion-matrices") || IntPtr.Size != 8 ||
+                    Application.platform != RuntimePlatform.WindowsPlayer) yield break;
+                var taa = AccessTools.TypeByName("Scatterer.TemporalAntiAliasing");
+                if (taa == null) yield break;
+
+                DontDestroyOnLoad(gameObject);
+                string playerPath = Path.Combine(KSPUtil.ApplicationRootPath, "UnityPlayer.dll");
+                var verification = Task.Run(() => MatchesReviewedPlayer(playerPath));
+                while (!verification.IsCompleted) yield return null;
+                if (verification.IsFaulted)
+                    Debug.LogWarning("[KOE Scatterer] Native motion-mode read unavailable: " +
+                        verification.Exception.GetBaseException().Message);
+                else if (verification.Result && StartupOptions.Enabled("scatterer-motion-matrices"))
+                    Install(taa);
+            }
+            finally { Destroy(gameObject); }
+        }
+
+        private static bool MatchesReviewedPlayer(string path)
+        {
+            using (var file = File.OpenRead(path))
+            using (var sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "") == UnityPlayerSha256;
+        }
+
+        private static void Install(Type taa)
         {
             Harmony harmony = null;
             try
             {
-                if (!StartupOptions.Enabled("scatterer-motion-matrices") || IntPtr.Size != 8 ||
-                    Application.platform != RuntimePlatform.WindowsPlayer) return;
-                var taa = AccessTools.TypeByName("Scatterer.TemporalAntiAliasing");
-                if (taa == null) return;
                 var update = AccessTools.DeclaredMethod(taa, "UpdateVesselRendererMotionModes", Type.EmptyTypes);
                 original = AccessTools.PropertyGetter(typeof(Renderer), "motionVectorGenerationMode");
                 var cachedPointer = AccessTools.Field(typeof(UnityEngine.Object), "m_CachedPtr");
@@ -56,10 +83,6 @@ namespace KerbalOverEngineering
                     Harmony.GetPatchInfo(original) != null) return;
                 var prior = Harmony.GetPatchInfo(update);
                 if (prior != null && prior.Owners.Any(owner => owner != MatrixOwner)) return;
-                using (var file = File.OpenRead(Path.Combine(KSPUtil.ApplicationRootPath, "UnityPlayer.dll")))
-                using (var sha = SHA256.Create())
-                    if (BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "") != UnityPlayerSha256) return;
-
                 onUnityThread = true;
                 readMode = MakeReader(cachedPointer, original);
 #if KOE_SCATTERER_NATIVE_MATRIX
@@ -86,10 +109,6 @@ namespace KerbalOverEngineering
             {
                 if (harmony != null) harmony.UnpatchAll(Owner);
                 Debug.LogWarning("[KOE Scatterer] Native motion-mode read unavailable: " + error.Message);
-            }
-            finally
-            {
-                Destroy(this);
             }
         }
 

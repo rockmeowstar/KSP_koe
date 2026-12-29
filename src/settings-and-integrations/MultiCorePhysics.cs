@@ -139,8 +139,8 @@ namespace Soe.Menu
                 simdUnavailable = unavailable ?? NativeProjection.CheckSafely(assembly);
                 simdAvailabilityChecked = true;
             }
-            if (unavailable == null && Environment.ProcessorCount < 2)
-                unavailable = "Requires a CPU with at least two logical processors.";
+            if (unavailable == null && Environment.ProcessorCount < 3)
+                unavailable = "Requires at least three logical processors to leave one available for other game work.";
             if (!parallelRequested && !simdRequested) return false;
 
             if (commonUnavailable != null)
@@ -149,9 +149,8 @@ namespace Soe.Menu
                 return false;
             }
 
-            if (Environment.ProcessorCount < 2 && parallelRequested)
+            if (Environment.ProcessorCount < 3 && parallelRequested)
             {
-                unavailable = "Requires a CPU with at least two logical processors.";
                 parallelRequested = false;
             }
             if (simdRequested && simdUnavailable == null)
@@ -260,6 +259,7 @@ namespace Soe.Menu
 
             int count = thermalCount(__0);
             if (count < MinimumParts || __1.Count != count) return true;
+            int lanes;
             try
             {
                 if (nativeProjection != null && !simdOwnershipChecked)
@@ -273,6 +273,11 @@ namespace Soe.Menu
                         if (!parallelRequested) return true;
                     }
                 }
+                lanes = !parallelRequested ? 1 : nativeProjection == null
+                    ? PhysicsWorkerPool.SelectLaneCount(count, Environment.ProcessorCount)
+                    : PhysicsWorkerPool.SelectNativeLaneCount(count, Environment.ProcessorCount, 513);
+                if (lanes == 1 && nativeProjection == null) return true;
+
                 if (inputs.Length < count)
                 {
                     int capacity = Math.Max(count, inputs.Length * 2);
@@ -284,13 +289,15 @@ namespace Soe.Menu
                 {
                     var entry = __1[i];
                     var part = entry.part;
-                    if (part == null || part.partTransform == null) return true;
+                    if (part == null) return true;
+                    var transform = part.partTransform;
+                    if (transform == null) return true;
                     var cubes = part.DragCubes;
                     if (cubes == null) return true;
                     inputs[i] = new Snapshot
                     {
                         Center = cubes.WeightedCenter,
-                        Matrix = part.partTransform.localToWorldMatrix,
+                        Matrix = transform.localToWorldMatrix,
                         Size = cubes.WeightedSize,
                         Area = cubes.CrossSectionalArea,
                         Taper = cubes.TaperDot,
@@ -298,7 +305,6 @@ namespace Soe.Menu
                     };
                 }
 
-                int lanes = parallelRequested ? (nativeProjection == null ? PhysicsWorkerPool.SelectLaneCount(count, Environment.ProcessorCount) : NativeProjection.SelectLanes(count, Environment.ProcessorCount)) : 1;
                 batchAxis = __2;
                 batchPlane = plane;
                 simdRan = 0;
@@ -331,8 +337,8 @@ namespace Soe.Menu
             for (int i = count - 1; i >= 0; --i)
             {
                 var entry = __1[i];
-                var input = inputs[i];
-                var output = results[i];
+                ref var input = ref inputs[i];
+                ref var output = ref results[i];
                 entry.boundsCenter = input.Center;
                 entry.minimumDot = output.Bounds.MinDepth;
                 entry.maximumDot = output.Bounds.MaxDepth;
@@ -350,10 +356,10 @@ namespace Soe.Menu
                 previousDepth = entry.maximumDot;
             }
             if (needsSort) __1.Sort();
-            if (!processed)
+            if (!processed && lanes > 1)
             {
                 processed = true;
-                Debug.Log("[KOE Physics] " + (parallelRequested ? "Parallel heat shielding" : "Heat shielding") + " completed for " + count + " parts.");
+                Debug.Log("[KOE Physics] Parallel heat shielding completed for " + count + " parts on " + lanes + " CPU lanes.");
             }
             if (!simdProcessed && simdRan != 0)
             {
@@ -371,10 +377,10 @@ namespace Soe.Menu
                 return;
             }
             for (int i = begin; i < end; ++i)
-                results[i] = Calculate(inputs[i], batchAxis, batchPlane);
+                results[i] = Calculate(ref inputs[i], batchAxis, batchPlane);
         }
 
-        private static Result Calculate(Snapshot input, Vector3d axis, object plane)
+        private static Result Calculate(ref Snapshot input, Vector3d axis, object plane)
         {
             var bounds = project(ref input.Matrix, input.Center, input.Size, axis, plane);
             var anchor = worldAnchor(ref input.Matrix, input.Center);
@@ -581,13 +587,6 @@ namespace Soe.Menu
                     return new NativeProjection(handle, (ProjectNative)Marshal.GetDelegateForFunctionPointer(entry, typeof(ProjectNative)), readPlane);
                 }
                 catch { FreeLibrary(handle); throw; }
-            }
-
-            internal static int SelectLanes(int count, int logicalProcessors)
-            {
-                if (count <= 512 || logicalProcessors < 3) return 1;
-                int available = Math.Max(1, logicalProcessors - 2);
-                return Math.Min(available, count < 768 ? 2 : count < 1536 ? 3 : 4);
             }
 
             internal unsafe bool TryCalculate(Snapshot[] source, Result[] destination, int begin, int end, Vector3d axis, NativePlane plane)
