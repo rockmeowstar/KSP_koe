@@ -5,14 +5,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rockmeowstar/KSP_koe/releases/tag/0.18.5">Release 0.18.5</a>
+  <a href="https://github.com/rockmeowstar/KSP_koe/releases/tag/0.18.6">Release 0.18.6</a>
   <img src="docs/badges/ksp.png" height="20" alt="KSP 1.12.5">
   <img src="docs/badges/platform.png" height="20" alt="Windows x64">
   <a href="#tests-and-completed-checks"><img src="docs/badges/release-checks.png" height="20" alt="Release checks passed for a clean install and an upgrade"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/rockmeowstar/KSP_koe/releases/download/0.18.5/KerbalOverEngineering-0.18.5.zip">Download 0.18.5</a> В·
+  <a href="https://github.com/rockmeowstar/KSP_koe/releases/download/0.18.6/KerbalOverEngineering-0.18.6.zip">Download 0.18.6</a> В·
   <a href="https://spacedock.info/mod/4787/KerbalOverengineering%20%28KOE%29">SpaceDock / CKAN</a> В·
   <a href="https://forum.kerbalspaceprogram.com/topic/232077-1125-kerbaloverengineering-koe-performance-optimization-for-ksp-and-its-mods/">Forum</a> В·
   <a href="https://github.com/rockmeowstar/KSP_koe/issues">Report an issue</a>
@@ -20,7 +20,12 @@
 
 KOE improves loading, resource use and flight performance in Kerbal Space Program, with grouped in-game options and optional integrations for popular mods.
 
-## What's new in 0.18.5
+## What's new in 0.18.6
+
+- **EVE Volumetric Clouds:** fixes a crash when switching between planets with clouds. KOE now leaves EVE's GPU textures under EVE's control. The CPU memory optimization stays active. Cloud textures may use more VRAM.
+- [How we tested the fix](docs/release-0.18.6.md).
+
+### Previous release (0.18.5)
 
 - **Stock KSP 1.12.5 on Wine and Proton:** KOE detects the compatibility layer before loading graphics plugins. It skips four native D3D11 optimizations implicated in [issue #7](https://github.com/rockmeowstar/KSP_koe/issues/7) and keeps their cached files separate from Windows.
 - **Native Linux:** keep using the [Linux launch script](GameData/KerbalOverEngineering/Linux-Launch.md). Steam Proton runs the Windows player and needs no Linux launch script.
@@ -82,7 +87,7 @@ One ZIP supports **KSP 1.12.5** and **KSP1Retooled 1.13 on Unity 6000.7**. KOE d
 ## Install
 
 1. Close KSP. Install [HarmonyKSP](https://github.com/KSPModdingLibs/HarmonyKSP) and [ModuleManager](https://ksp.sarbian.com/jenkins/job/ModuleManager/).
-2. Download [KerbalOverEngineering-0.18.5.zip](https://github.com/rockmeowstar/KSP_koe/releases/download/0.18.5/KerbalOverEngineering-0.18.5.zip) and extract it into the KSP installation directory. The mod folder is `GameData/KerbalOverEngineering`.
+2. Download [KerbalOverEngineering-0.18.6.zip](https://github.com/rockmeowstar/KSP_koe/releases/download/0.18.6/KerbalOverEngineering-0.18.6.zip) and extract it into the KSP installation directory. The mod folder is `GameData/KerbalOverEngineering`.
 3. Start KSP normally. Open the KOE toolbar menu to configure the available categories, then save and restart KSP to apply changes.
 
 **Upgrading.** Move the existing `GameData/KerbalOverEngineering` folder outside `GameData` before extracting. Copy its `PluginData/options.cfg` into the new folder to retain your settings. Also move any separate `GameData/StockOverEngineering` installation outside `GameData`.

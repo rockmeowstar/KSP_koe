@@ -114,6 +114,15 @@ namespace Koe.Distribution
                     throw new InvalidOperationException("KSP did not load " + candidate.name);
                 foreach (var type in candidate.assembly.GetTypes())
                 {
+                    // EVE owns its on-demand textures. Replacing their GPU storage in place
+                    // can crash D3D11 when EVE unloads a body. Keep CPU backing recovery,
+                    // ring tiling and static database sharing independent of that hook.
+                    if (type.FullName == "CloudTileMemory" &&
+                        candidate.assembly.GetName().Name == "KOE.PlanetRingMemory")
+                    {
+                        Debug.Log(Prefix + "EVE keeps its native GPU textures during body changes.");
+                        continue;
+                    }
                     foreach (var baseType in AssemblyLoader.loadedTypes)
                     {
                         if (!type.IsSubclassOf(baseType)) continue;

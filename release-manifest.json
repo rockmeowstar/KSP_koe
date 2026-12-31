@@ -1,8 +1,8 @@
 {
   "name": "KerbalOverEngineering",
-  "version": "0.18.5",
+  "version": "0.18.6",
   "ksp": "1.12.5 and KSP1Retooled 1.13.0 stable (build 11134), with the reviewed RC compatibility runtime",
-  "qualified_payload_sha256": "253f9b2c1b9dc24454d0b3b32f3f40a35608056ae1b6b83a66a73833f6f0f1a5",
+  "qualified_payload_sha256": "f7516e28fcaee1cad804ed7a2f930aaf0ed987ead0870150794aeb8d9cfb8ac0",
   "memory_fix_lock": {
     "lock_version": 1,
     "accepted_archive": "KerbalOverEngineering-0.17.0-ReloadCleanup-Candidate-r33.zip",
@@ -32,7 +32,7 @@
   "files": {
     "GameData/KerbalOverEngineering/Compatibility/Waterfall/WaterfallPlumeTransitions.cfg": "4324db3e00f98b9ddaf5cc8c60cb406497e841159ee5aa071a3f9f2a8bc3b4dc",
     "GameData/KerbalOverEngineering/INSTALL.md": "e04423a9920b00499ae2f148ce4e7986b36ed55f04f8953a61247df31e8e3135",
-    "GameData/KerbalOverEngineering/KerbalOverEngineering.version": "60948d2e2e4f0469f68979f4583914d5c484d6500e0bb272bd554245625fc0b0",
+    "GameData/KerbalOverEngineering/KerbalOverEngineering.version": "1f79bf43376a4ab8b53276f4825daf8a79fdbf4e310fbe3166e3115631754a4d",
     "GameData/KerbalOverEngineering/KoeLinuxLaunch.sh": "2b817ae748bb1475e6cc8523a099a33450058fc3fe01fb3cb829bde1f5ed7377",
     "GameData/KerbalOverEngineering/KoeLinuxVulkanLaunch.sh": "4651fc7f1fa52d169377703ded20ccfe3bc4e6387027753beb5d91c0203e8df5",
     "GameData/KerbalOverEngineering/KoePotatoLaunch.exe": "19d883abed50b89640cda5ccbe45c1573fcbae1dc89af1e040ac3c6b539e32e0",
@@ -821,7 +821,7 @@
     "GameData/KerbalOverEngineering/PluginData/Runtimes/Retooled-1.13/files.tsv": "394a20958a83ea3f2095edc5b4ec119136737d68c259d69391a5ffdbd67c334f",
     "GameData/KerbalOverEngineering/PluginData/Runtimes/Retooled-1.13/mod/ReStock/KOE.StockModels.restockblacklist.koefile": "f45b315f92bccfccf2d520437e5c171407eb78745b12aac23146145aa8b3744a",
     "GameData/KerbalOverEngineering/PluginData/Runtimes/Retooled-1.13/mod/ReStock/KOE.StockTextures.restockblacklist.koefile": "84c102063e5216adf58cf5284522b3fa21b134f5bb358cb9e5382df516dd10f5",
-    "GameData/KerbalOverEngineering/Plugins/0_KOE.RuntimeRouter.dll": "ff0a7366466dd7883390d5e165e75cf80caf53d5b3eb855ca1bbb424f49a2eac",
+    "GameData/KerbalOverEngineering/Plugins/0_KOE.RuntimeRouter.dll": "d91511147dac8151c19e09deda38064f77c462365a52dadac4512e7109286ea3",
     "GameData/KerbalOverEngineering/licenses/Deferred-GPL-3.0.txt": "d491ca45a499bf5fd4b1bcdf58fd53b10283e4f3a49c4b86ccc2fe3bec1d6aab",
     "GameData/KerbalOverEngineering/licenses/MinHook-LICENSE.txt": "d5c2224982b0b95a16b098a561335fa93f3eaf4d0aa964b7843edb986df78dc8",
     "GameData/KerbalOverEngineering/mod/ReStock/KOE.StockModels.restockblacklist": "f45b315f92bccfccf2d520437e5c171407eb78745b12aac23146145aa8b3744a",
