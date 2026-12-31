@@ -22,13 +22,13 @@ internal static class AuditRetooledReferences
             resolver.AddSearchDirectory(dependency);
 
         string root = Path.GetFullPath(args[1]);
-        foreach (string path in Directory.GetFiles(root, "*", SearchOption.AllDirectories).OrderBy(s => s))
+        string rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        int managed = 0;
+        int missing = 0;
+        foreach (string path in Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+            .Where(IsAssemblyFile).OrderBy(path => path, StringComparer.Ordinal))
         {
-            if (!path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) &&
-                !path.EndsWith(".dll.bin", StringComparison.OrdinalIgnoreCase) &&
-                !path.EndsWith(".dll.koepayload", StringComparison.OrdinalIgnoreCase))
-                continue;
-
+            string name = path.Substring(rootPrefix.Length);
             ModuleDefinition module;
             try
             {
@@ -36,11 +36,11 @@ internal static class AuditRetooledReferences
             }
             catch (BadImageFormatException)
             {
-                Console.WriteLine("native\t" + path.Substring(root.Length + 1));
+                Console.WriteLine("native\t" + name);
                 continue;
             }
 
-            string name = path.Substring(root.Length + 1);
+            managed++;
             Console.WriteLine("managed\t" + name + "\t" + module.Assembly.Name.Name);
             var unresolved = new SortedSet<string>(StringComparer.Ordinal);
             foreach (TypeReference type in module.GetTypeReferences().Where(IsPlatformType))
@@ -60,16 +60,32 @@ internal static class AuditRetooledReferences
 
             foreach (string symbol in unresolved)
                 Console.WriteLine("unresolved\t" + name + "\t" + symbol);
+            missing += unresolved.Count;
         }
-        return 0;
+
+        Console.WriteLine("Audited " + managed + " managed assemblies, " + missing + " unresolved references.");
+        return managed != 0 && missing == 0 ? 0 : 1;
+    }
+
+    private static bool IsAssemblyFile(string path)
+    {
+        const string packagedExtension = ".koefile";
+        if (path.EndsWith(packagedExtension, StringComparison.OrdinalIgnoreCase))
+            path = path.Substring(0, path.Length - packagedExtension.Length);
+        return path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".dll.bin", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".dll.koepayload", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsPlatformType(TypeReference type)
     {
         var scope = type == null ? null : type.Scope;
         return scope != null &&
-            (scope.Name == "Assembly-CSharp" || scope.Name == "Assembly-CSharp-firstpass" ||
-             scope.Name.StartsWith("UnityEngine", StringComparison.Ordinal));
+            (scope.Name == "Assembly-CSharp" || scope.Name == "Assembly-CSharp-firstpass" || scope.Name == "KSPAssets" ||
+             scope.Name.StartsWith("UnityEngine", StringComparison.Ordinal) ||
+             scope.Name.StartsWith("Unity.", StringComparison.Ordinal) ||
+             scope.Name.StartsWith("KSP.", StringComparison.Ordinal) ||
+             scope.Name.StartsWith("Retooled.", StringComparison.Ordinal));
     }
 
     private static bool Resolves(Func<object> find)

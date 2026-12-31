@@ -25,7 +25,8 @@ namespace Koe.Retooled
         private static Vector3d axis;
         private static OcclusionPointRotation rotation;
         private static int mainThread;
-        private static bool installed, failed;
+        private static bool installed, failed, parallelRequested;
+        private static readonly Action<int, int> CalculateBatch = CalculateRange;
         public static long Batches { get; private set; }
         public static long NativeRanges { get { return Interlocked.Read(ref nativeRanges); } }
 
@@ -61,15 +62,22 @@ namespace Koe.Retooled
 
         private void Awake()
         {
-            if (!StartupOptions.Enabled("physics") || !StartupOptions.Enabled(StartupOptions.MultiCorePhysics)) return;
+            if (!StartupOptions.Enabled("physics")) return;
+            parallelRequested = Environment.ProcessorCount >= 3 && StartupOptions.Enabled(StartupOptions.MultiCorePhysics);
+            bool nativeRequested = StartupOptions.Enabled(StartupOptions.SimdHeatProjection);
+            if (!parallelRequested && !nativeRequested) return;
             string reason = UnavailableReason;
             if (reason != null) { Debug.LogWarning("[KOE Retooled Heat] " + reason); return; }
             var harmony = new Harmony(Owner);
             try
             {
                 mainThread = Thread.CurrentThread.ManagedThreadId;
-                try { native = RetooledProjectionKernel.Open(Path.Combine(StartupOptions.DataDirectory, "Payloads", "KoeRetooledHeatProjection.dll.bin")); }
-                catch (Exception error) { Debug.LogWarning("[KOE Retooled Heat] Managed projection selected: " + error.GetBaseException().Message); }
+                if (nativeRequested)
+                {
+                    try { native = RetooledProjectionKernel.Open(Path.Combine(StartupOptions.DataDirectory, "Payloads", "KoeRetooledHeatProjection.dll.bin")); }
+                    catch (Exception error) { Debug.LogWarning("[KOE Retooled Heat] Managed projection selected: " + error.GetBaseException().Message); }
+                }
+                if (native == null && !parallelRequested) return;
                 harmony.Patch(Target(), prefix: new HarmonyMethod(typeof(RetooledHeatProjection), nameof(Project)));
                 installed = true;
                 GameEvents.onGameSceneLoadRequested.Add(SceneRequested);
@@ -91,7 +99,9 @@ namespace Koe.Retooled
             int count = ___partThermalDataCount;
             if (failed || Thread.CurrentThread.ManagedThreadId != mainThread || count < (native == null ? MinimumManagedParts : MinimumNativeParts) ||
                 count != __instance.partThermalDataList.Count || __0.Count != count) return true;
-            int lanes = native != null && count < 1024 ? 1 : PhysicsWorkerPool.SelectLaneCount(count, Environment.ProcessorCount);
+            int lanes = !parallelRequested ? 1 : native == null
+                ? PhysicsWorkerPool.SelectLaneCount(count, Environment.ProcessorCount)
+                : PhysicsWorkerPool.SelectNativeLaneCount(count, Environment.ProcessorCount, 1024);
             if (lanes == 1 && native == null) return true;
             try
             {
@@ -106,11 +116,13 @@ namespace Koe.Retooled
                 if (native != null) nativePlane = RetooledProjectionKernel.GetPlane(rotation);
                 for (int i = count - 1; i >= 0; i--)
                 {
-                    var data = __0[i];
-                    if (data == null || data.part == null || data.part.partTransform == null || data.part.DragCubes == null)
-                        return true;
-                    var cubes = data.part.DragCubes;
-                    inputs[i] = new RetooledProjectionKernel.Snapshot { Matrix = data.part.partTransform.localToWorldMatrix,
+                    var part = __0[i]?.part;
+                    if (part == null) return true;
+                    var transform = part.partTransform;
+                    if (transform == null) return true;
+                    var cubes = part.DragCubes;
+                    if (cubes == null) return true;
+                    inputs[i] = new RetooledProjectionKernel.Snapshot { Matrix = transform.localToWorldMatrix,
                         Center = cubes.WeightedCenter, Size = cubes.WeightedSize, Area = cubes.CrossSectionalArea,
                         Taper = cubes.TaperDot, Depth = cubes.Depth };
                 }
@@ -120,7 +132,7 @@ namespace Koe.Retooled
                 else
                 {
                     if (workers == null) workers = new PhysicsWorkerPool();
-                    workers.Run(count, lanes, CalculateRange);
+                    workers.Run(count, lanes, CalculateBatch);
                 }
             }
             catch (Exception error)
@@ -131,6 +143,7 @@ namespace Koe.Retooled
             }
 
             bool sort = false;
+            double previousDepth = double.PositiveInfinity;
             for (int i = count - 1; i >= 0; i--)
             {
                 var data = __0[i];
@@ -149,7 +162,8 @@ namespace Koe.Retooled
                 data.invFineness = input.Taper;
                 data.maxWidthDepth = input.Depth;
                 data.projectedRadius = result.Radius;
-                if (!sort && i < count - 1 && __0[i + 1].maximumDot < data.maximumDot) sort = true;
+                sort |= previousDepth < result.Bounds.MaxDepth;
+                previousDepth = result.Bounds.MaxDepth;
             }
             if (sort) __0.Sort();
             __result = count - 1;

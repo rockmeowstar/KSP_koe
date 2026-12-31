@@ -27,7 +27,7 @@ namespace Soe.Menu
         private static readonly Color Accent = new Color32(205, 229, 113, 255);
         private static readonly Color Light = new Color32(236, 238, 246, 255);
         private static readonly Color Muted = new Color32(184, 196, 205, 255);
-        private enum Section { Stock, Community, Far, Firefly, Parallax, Waterfall, CloudPack, Bugfixes, FreeIva, CameraTools, PlanetShine, Potato }
+        private enum Section { Stock, Physics, Community, Far, Firefly, Parallax, Waterfall, CloudPack, Bugfixes, FreeIva, CameraTools, PlanetShine, Potato }
         private static bool CloudPackAvailable
         {
             get
@@ -44,10 +44,14 @@ namespace Soe.Menu
         private const int AtlasColumns = 4;
         private const int BugIcon = 11;
         private static readonly Option[] Options = {
-            new Option(Section.Stock, 0, "physics", "Physics & Aerodynamics",
+            new Option(Section.Physics, 0, "physics", "Physics & Aerodynamics",
                 "Optimizes forces, drag, lift and heat calculations during flight."),
-            new Option(Section.Stock, 0, StartupOptions.PhysicsAcceleration, "Physics Acceleration",
+            new Option(Section.Physics, 0, StartupOptions.PhysicsAcceleration, "Physics Acceleration",
                 "Accelerates stock heat shielding, aerodynamic coefficients, fuel routing and collision queries. Enabled by default. Restart KSP to apply changes."),
+            new Option(Section.Physics, 0, StartupOptions.MultiCorePhysics, "Multicore Heat Shielding",
+                "Runs heat shielding calculations on multiple CPU cores for large vessels. Requires Physics & Aerodynamics and Physics Acceleration. Save and restart."),
+            new Option(Section.Physics, 0, StartupOptions.SimdHeatProjection, "Vectorized Heat Projection",
+                "Uses a native CPU kernel for heat shielding on supported Windows builds. Requires Physics & Aerodynamics and Physics Acceleration. Save and restart."),
             new Option(Section.Stock, 1, "parts", "Parts & Resources",
                 "Speeds up part and module lookups, resource mass updates and fuel routing."),
             new Option(Section.Stock, 2, "rendering", "Rendering & Effects",
@@ -57,7 +61,7 @@ namespace Soe.Menu
             new Option(Section.Stock, 4, "terrain", "Terrain & Maps",
                 "Optimizes terrain generation and material blending and reuses map data."),
             new Option(Section.Stock, 5, "portraits", "Fast Portraits",
-                "Unlocks the crew portrait frame rate and shortens the transition from static to the live portrait."),
+                "Speeds up live crew portraits and budgets their updates on large crews."),
             new Option(Section.Community, 6, "community-loading", "DLC Loading",
                 "Prepares an early cache for expansion bundles that the KSPCF loader can reuse."),
             new Option(Section.Community, 7, "community-textures", "Texture Memory",
@@ -162,6 +166,8 @@ namespace Soe.Menu
         private readonly HashSet<string> availableModules = new HashSet<string>(StringComparer.Ordinal);
 #if KOE_RETOOLED_STABLE_FAR
         private readonly Dictionary<string, string> adapterReasons = new Dictionary<string, string>(StringComparer.Ordinal);
+        private string heatProjectionReason;
+        private bool hasNativeHeatProjection;
 #endif
         private ModuleOption[] tuning = new ModuleOption[0];
         private Rect area;
@@ -555,7 +561,7 @@ namespace Soe.Menu
             GUI.Label(new Rect(rect.x + 10, rect.y + 4, rect.width - 18, 26), SidebarName, label);
             var region = new ListRegion(new Rect(rect.x + 3, rect.y + 45, rect.width - 6, rect.height - 48));
             const float rowHeight = 40;
-            float content = rowHeight * (2 +
+            float content = rowHeight * (3 +
                 (SectionAvailable(Section.Potato) ? 1 : 0) +
                 (communityAvailable ? 1 : 0) + (farAvailable ? 1 : 0) +
                 (fireflyAvailable ? 1 : 0) + (parallaxAvailable ? 1 : 0) + (waterfallAvailable ? 1 : 0) +
@@ -564,6 +570,7 @@ namespace Soe.Menu
             float width = region.Begin(ref sectionScroll, content);
             float y = 0;
             DrawSection(Section.Stock, "STOCK", width, rowHeight, ref y);
+            DrawSection(Section.Physics, "PHYSICS", width, rowHeight, ref y);
             DrawSection(Section.Potato, "POTATO MODE", width, rowHeight, ref y);
             DrawSection(Section.Community, "KSPCF", width, rowHeight, ref y);
             DrawSection(Section.Far, "FAR", width, rowHeight, ref y);
@@ -676,6 +683,10 @@ namespace Soe.Menu
                     sectionName = "Ferram Aerospace Research";
                     description = "Optimizations for FAR aerodynamics, vessel geometry, physics integration and texture memory.";
                     break;
+                case Section.Physics:
+                    sectionName = "Physics optimizations";
+                    description = "Control stock flight and aerodynamic optimizations, multicore work and the native heat projection kernel.";
+                    break;
                 case Section.Community:
                     sectionName = "KSP Community Fixes";
                     description = "Community patches for KSP bugs and performance issues, plus small quality-of-life improvements.";
@@ -701,7 +712,7 @@ namespace Soe.Menu
 #endif
                 return;
             }
-            if (section == Section.Stock && availableModules.Count != 0)
+            if ((section == Section.Stock || section == Section.Physics) && availableModules.Count != 0)
             {
                 DrawPresetBar(new Rect(rect.x, listTop, rect.width, 26));
                 listTop += 33;
@@ -991,8 +1002,10 @@ namespace Soe.Menu
 
         private bool IsSupported(Option option)
         {
+            if (option.Key == StartupOptions.MultiCorePhysics || option.Key == StartupOptions.SimdHeatProjection)
+                return UnsupportedReason(option) == null;
 #if KOE_RETOOLED
-            if (option.Group == Section.Stock) return stockOptions.Contains(option.Key);
+            if (option.Group == Section.Stock || option.Group == Section.Physics) return stockOptions.Contains(option.Key);
 #endif
             if (option.Group == Section.Bugfixes || option.Group == Section.CloudPack ||
                 option.Group == Section.FreeIva || option.Group == Section.CameraTools)
@@ -1036,7 +1049,9 @@ namespace Soe.Menu
             if (StartupOptions.AssemblyInstalled("KOE.Retooled.StockResidency"))
                 stockOptions.Add("loading");
 #if KOE_RETOOLED_STABLE_FAR
-            if (RealPriorityFuel.UnavailableReason == null || Koe.Retooled.RetooledHeatProjection.UnavailableReason == null ||
+            heatProjectionReason = Koe.Retooled.RetooledHeatProjection.UnavailableReason;
+            hasNativeHeatProjection = StartupOptions.RetooledPayload("KoeRetooledHeatProjection.dll.bin");
+            if (RealPriorityFuel.UnavailableReason == null || heatProjectionReason == null ||
                 (!StartupOptions.FarInstalled && Koe.Retooled.RetooledDragCubeIntegration.UnavailableReason == null))
                 stockOptions.Add(StartupOptions.PhysicsAcceleration);
             var modules = AppDomain.CurrentDomain.GetAssemblies()
@@ -1065,6 +1080,8 @@ namespace Soe.Menu
 
         private string UnsupportedReason(Option option)
         {
+            if (option.Key == StartupOptions.MultiCorePhysics || option.Key == StartupOptions.SimdHeatProjection)
+                return HeatProjectionUnavailable(option.Key);
 #if KOE_RETOOLED_STABLE_FAR
             string adapterReason;
             if (adapterReasons.TryGetValue(option.Key, out adapterReason)) return adapterReason;
@@ -1130,6 +1147,25 @@ namespace Soe.Menu
             if (option.Key == "far-textures") return "Requires the SOE texture bridge and a compatible KSPCF loader.";
             if (option.Key == "far-integration") return "Requires the SOE drag cube integration.";
             return "Could not bind the FAR aerodynamic calculation. See KSP.log.";
+#endif
+        }
+
+        private string HeatProjectionUnavailable(string key)
+        {
+            bool native = key == StartupOptions.SimdHeatProjection;
+            if (!native && Environment.ProcessorCount < 3) return "Requires at least three logical processors.";
+            if (native && (Environment.OSVersion.Platform != PlatformID.Win32NT || IntPtr.Size != 8))
+                return "Requires a supported Windows x64 runtime.";
+#if KOE_RETOOLED_STABLE_FAR
+            if (native && !hasNativeHeatProjection)
+                return "The Retooled native projection kernel is unavailable.";
+            return heatProjectionReason;
+#elif KOE_RETOOLED
+            return "Requires the Retooled 1.13.0 stable adapter.";
+#else
+            if (Versioning.version_major != 1 || Versioning.version_minor != 12 || Versioning.Revision != 5)
+                return "Requires KSP 1.12.5.";
+            return native ? MultiCorePhysics.SimdUnavailableReason : MultiCorePhysics.UnavailableReason;
 #endif
         }
 

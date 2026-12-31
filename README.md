@@ -124,7 +124,7 @@ If a Potato player cannot be prepared or exits with an error, the launcher tries
 | --- | --- |
 | **Stock physics, parts and resources** | Reduces repeated drag, lift and thermal work, speeds up resource and delta-v lookups, and simplifies part and module access |
 | **Stock loading, memory and terrain** | Optimizes supported DDS, PNG and DLC loading paths, reuses terrain and map data, and releases unused resources at scene changes |
-| **Save & Load and Fast Portraits** | Reduces temporary allocations while reading stock-format saves. Unlocks portrait rendering and shortens the transition from static to the live portrait |
+| **Save & Load and Fast Portraits** | Reduces temporary allocations while reading stock-format saves. Stock KSP skips hidden portraits and shares a render budget among visible portraits. Stable Retooled limits portrait refresh on vessels with more than four crew. |
 | **ReStock and KSPCommunityFixes** | Uses ReStock's stock-asset blacklist. Integrates with KSPCF's DLC preparation and supported texture-memory paths |
 | **FAR** | Reduces voxel-pool overhead and repeated aerodynamic and drag-cube calculations on compatible installs |
 | **Parallax Continued** | Keeps distant views ready, preserves detailed terrain near the surface and manages texture and scatter lifetimes |
@@ -133,6 +133,11 @@ If a Potato player cannot be prepared or exits with an error, the launcher tries
 | **Other integrations** | FreeIVA renderer and hatch refresh work, CameraTools toolbar lifetime, and PlanetShine reflected lighting |
 
 The menu groups features by the base game or the mod they affect. Browse [the settings categories](src/settings-and-integrations/OptionsWindow.cs) and [component sources](src/README.md).
+
+In this development build, open **Physics** on KSP 1.12.5 or stable Retooled 1.13.0. Keep **Physics & Aerodynamics** and **Physics Acceleration** enabled to use the two independent heat projection settings. Save changes and restart KSP.
+
+- **Multicore Heat Shielding** distributes large batches of thermal occlusion calculations across CPU cores. Small jobs stay on the calling thread. Unity still handles rigidbodies, joints and collisions.
+- **Vectorized Heat Projection** uses the native CPU kernel on supported Windows installations. It can run on one thread or alongside multicore heat shielding.
 
 ## Measured performance
 

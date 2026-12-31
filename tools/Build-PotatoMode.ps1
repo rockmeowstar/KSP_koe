@@ -43,11 +43,20 @@ try {
         'StockPqsVoronoiCrater','OptionalInteriorPatches','CameraToolsToolbar','PlanetShineLighting',
         'EveCurveKernel','FarForceAtoms','FarMeshMath','FarMeshTransform','FarStressMath','FarStressCheck','FarCrossFlowMath','FarCrossFlow','FarVoxelPublication','FarDebugVoxel','FarVoxelEdges','PotatoAudioBacking','PotatoLauncherSettings')
     $sources=$names | ForEach-Object {"src/settings-and-integrations/$_.cs"}
-    $sources += @('src/stock-features/deltav-priority-fuel-withdrawal/PartSetPullMath.cs','src/stock-features/deltav-priority-fuel-withdrawal/FuelPullMath.cs', 'src/rendering/UnixNativeLibrary.cs')
+    $sources += @('src/stock-features/deltav-priority-fuel-withdrawal/PartSetPullMath.cs','src/stock-features/deltav-priority-fuel-withdrawal/FuelPullMath.cs', 'src/rendering/UnixNativeLibrary.cs', 'src/flight-crew/CrewResourceMassOptimization.cs')
     $ui=Get-ChildItem -LiteralPath $managed -File -Filter 'UnityEngine.*Module.dll' |
         Where-Object Name -ne 'UnityEngine.CoreModule.dll' | ForEach-Object {"/r:$($_.FullName)"}
     dotnet $compiler /nologo /noconfig /nostdlib+ /target:library /optimize+ /unsafe /langversion:7.3 /nowarn:0618 /define:SOE_CLOUD_RELEASE "/out:$build/0_SoeSettings.dll" $core $ui "/r:$harmony" "/r:$managed/UnityEngine.UI.dll" $sources
     if ($LASTEXITCODE) { throw 'Options compilation failed' }
+
+    $common = $core + $ui + @("/r:$harmony", "/r:$managed/UnityEngine.UI.dll", "/r:$build/0_SoeSettings.dll")
+    $flags = @('/nologo','/noconfig','/nostdlib+','/target:library','/optimize+','/unsafe','/langversion:7.3','/nowarn:0618')
+    $portraits = @('src/flight-crew/StockPortraits.cs', 'src/flight-crew/PortraitRenderBudget.cs',
+        'src/flight-crew/PortraitTooltipOptimization.cs', 'src/legacy-components/core/Options/LiveOptions.cs')
+    dotnet $compiler $flags $common "/out:$build/SOE.KoeCandidate.Stock.PortraitFullRate.dll" $portraits
+    if ($LASTEXITCODE) { throw 'Stock portrait compilation failed' }
+    dotnet $compiler $flags $common /define:KOE_SCATTERER_NATIVE_MATRIX "/out:$build/KOE.ScattererNativeMotionMode.dll" src/resource-lifetime/ScattererNativeMotionMode.cs
+    if ($LASTEXITCODE) { throw 'Scatterer startup compilation failed' }
 
     dotnet $compiler /nologo /noconfig /nostdlib+ /target:library /optimize+ /unsafe /langversion:7.3 "/out:$build/KOE.VerifiedFontMemory.dll" $core $ui "/r:$build/0_SoeSettings.dll" src/resource-lifetime/VerifiedFontAtlasMemory.cs src/resource-lifetime/PotatoStreamedFontAtlases.cs
     if ($LASTEXITCODE) { throw 'Font backing compilation failed' }
