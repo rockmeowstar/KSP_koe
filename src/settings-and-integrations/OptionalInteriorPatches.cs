@@ -22,7 +22,7 @@ namespace Soe.Menu
 
         internal static bool FreeIvaSupported(string key)
         {
-            return key == StartupOptions.FreeIvaRenderers ? rendererSupported.Value : hatchSupported.Value;
+            return key == StartupOptions.FreeIvaHatches ? hatchSupported.Value : rendererSupported.Value;
         }
 
         private static bool CheckFreeIva(string owner, string method, Type[] parameters, string fingerprint)
@@ -41,7 +41,13 @@ namespace Soe.Menu
             }
 #endif
             if (StartupOptions.Enabled(StartupOptions.FreeIvaRenderers) && FreeIvaSupported(StartupOptions.FreeIvaRenderers))
+            {
                 Install("FreeIVA renderer visits", FreeIvaVisits.Install);
+                Install("FreeIVA connected interiors", FreeIvaInteriorBlock.Install);
+                Install("FreeIVA hidden displays", FreeIvaInteriorBlock.InstallGauges);
+                if (StartupOptions.Enabled(StartupOptions.FreeIvaSpeed))
+                    Install("FreeIVA speed readout", FreeIvaSpeedReadout.Install);
+            }
             if (StartupOptions.Enabled(StartupOptions.FreeIvaHatches) && FreeIvaSupported(StartupOptions.FreeIvaHatches))
                 Install("FreeIVA hatch refresh", FreeIvaHatchRefresh.Install);
             if (StartupOptions.Enabled(StartupOptions.CameraToolbar) && CameraToolsToolbar.Supported)
@@ -99,8 +105,10 @@ namespace Soe.Menu
                 int newQueue = __0 ? 999 : 2000;
                 foreach (var renderer in renderers)
                 {
-                    var material = renderer.material;
-                    if (material.renderQueue == oldQueue) material.renderQueue = newQueue;
+                    // Reading .material clones the asset, even for an unrelated queue.
+                    var material = renderer.sharedMaterial;
+                    if (material != null && material.renderQueue == oldQueue)
+                        renderer.material.renderQueue = newQueue;
                 }
             }
             finally

@@ -40,7 +40,7 @@ try {
         'VisualBugfixes','DeferredSsrFix','CloudDdsMappedStream','CloudDdsUpload','CloudCompressedBacking','CloudPayloadBytes','DesktopGraphics',
         'CloudRenderTextureBacking','CloudAlphaNames','CloudTargetLifetime','CloudCurveBake','CloudDensityCurveLength',
         'ScattererMotionMatrices','ScattererMotionKernel','StockPqsTangentNormals','PqsVoronoiOrdered',
-        'StockPqsVoronoiCrater','OptionalInteriorPatches','CameraToolsToolbar','PlanetShineLighting',
+        'StockPqsVoronoiCrater','OptionalInteriorPatches', 'FreeIvaInteriorBlock', 'FreeIvaHatchGraph', 'FreeIvaPortalView', 'FreeIvaSpeedReadout','CameraToolsToolbar','PlanetShineLighting',
         'EveCurveKernel','FarForceAtoms','FarMeshMath','FarMeshTransform','FarStressMath','FarStressCheck','FarCrossFlowMath','FarCrossFlow','FarVoxelPublication','FarDebugVoxel','FarVoxelEdges','PotatoAudioBacking','PotatoLauncherSettings')
     $sources=$names | ForEach-Object {"src/settings-and-integrations/$_.cs"}
     $sources += @('src/stock-features/deltav-priority-fuel-withdrawal/PartSetPullMath.cs','src/stock-features/deltav-priority-fuel-withdrawal/FuelPullMath.cs', 'src/rendering/UnixNativeLibrary.cs')

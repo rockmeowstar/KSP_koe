@@ -13,6 +13,8 @@ namespace Soe.Menu
         public const string WaterfallEffects = "waterfall-effects";
         public const string PlanetShineLighting = "planetshine-lighting";
         internal const string FreeIvaRenderers = "freeiva-renderer-visits";
+        internal const string FreeIvaSpeed = "freeiva-shared-speed";
+        internal const string FreeIvaPortals = "freeiva-hatch-visibility";
         internal const string FreeIvaHatches = "freeiva-hatch-refresh";
         internal const string CameraToolbar = "cameratools-toolbar-lifetime";
         internal const string WetTrees = "eve-wet-trees";
@@ -68,7 +70,7 @@ namespace Soe.Menu
             ScattererRendererValidity, PqsTangentNormals,
 #endif
             ScattererMotionMatrices, EveTargetLifetime,
-            EveAlphaNames, EveRenderTextureBacking, FreeIvaRenderers, FreeIvaHatches, CameraToolbar
+            EveAlphaNames, EveRenderTextureBacking, FreeIvaRenderers, FreeIvaSpeed, FreeIvaPortals, FreeIvaHatches, CameraToolbar
         };
         internal static readonly string DataDirectory = Path.Combine(
             Path.GetDirectoryName(Path.GetDirectoryName(typeof(StartupOptions).Assembly.Location)), "PluginData");
@@ -324,7 +326,7 @@ namespace Soe.Menu
                     key != ScattererMotionMatrices && key != EveMaterialMatrices && key != EveAxisRotation &&
                     key != EveTargetLifetime && key != EveAlphaNames && key != EveRenderTextureBacking &&
                     key != EveParticleCommandBuffers && key != EveParticleFieldCleanup &&
-                    key != ScattererRendererValidity && key != PqsTangentNormals &&
+                    key != ScattererRendererValidity && key != PqsTangentNormals && key != FreeIvaPortals && key != FreeIvaSpeed &&
                     !key.StartsWith("Firefly.", StringComparison.Ordinal),
                 StringComparer.Ordinal);
 #if SOE_CLOUD_RELEASE

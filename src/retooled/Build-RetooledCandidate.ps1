@@ -308,19 +308,25 @@ if ($CloudVisualPilot) {
     Copy-Item -LiteralPath (Join-Path $visual 'PluginData/VisualBugfixes') -Destination $data -Recurse
 }
 
+if ($CompanionMods -or $Menu) {
+    $sdk = dotnet --list-sdks | Select-Object -Last 1
+    if ($sdk -notmatch '^([^ ]+) \[(.+)\]$') { throw 'No .NET SDK found' }
+    $roslyn = Join-Path $Matches[2] "$($Matches[1])/Roslyn/bincore/csc.dll"
+}
+
 if ($CompanionMods) {
     $companionReferences = $references + @('System.dll', 'System.Core.dll', 'System.Xml.dll', 'UnityEngine.UI.dll',
         'UnityEngine.UIModule.dll', 'UnityEngine.MathematicsModule.dll').
         ForEach({ '/reference:' + (Join-Path $Managed $_) })
     $integration = Join-Path $repository 'src/settings-and-integrations'
-    $companionSources = @('OptionalInteriorPatches.cs', 'CameraToolsToolbar.cs', 'PlanetShineLighting.cs',
+    $companionSources = @('OptionalInteriorPatches.cs', 'FreeIvaInteriorBlock.cs', 'FreeIvaHatchGraph.cs', 'FreeIvaPortalView.cs', 'FreeIvaSpeedReadout.cs', 'CameraToolsToolbar.cs', 'PlanetShineLighting.cs',
         'MethodContract.cs').ForEach({ Join-Path $integration $_ })
     $lifetime = Join-Path $repository 'src/resource-lifetime'
     $companionSources += @('KerbalEngineerReloadLifetime.cs', 'KerbalEngineerSettingsLifetime.cs',
         'ShineFixInteriorLifetime.cs').ForEach({ Join-Path $lifetime $_ })
     $companionSources += @('RetooledRuntime.cs', 'RetooledOptions.cs', 'RetooledCompanionOptions.cs').
         ForEach({ Join-Path $PSScriptRoot $_ })
-    & $compiler /nologo /noconfig /nostdlib /target:library /optimize+ '/define:KOE_RETOOLED' `
+    dotnet $roslyn /langversion:7.3 /nologo /noconfig /nostdlib /target:library /optimize+ '/define:KOE_RETOOLED' `
         "/out:$plugins/KOE.Retooled.Companions.dll" "/reference:$Harmony" $companionReferences $companionSources
     if ($LASTEXITCODE -ne 0) { throw "Retooled companion mod compilation failed ($LASTEXITCODE)" }
 }
@@ -334,9 +340,10 @@ if ($Menu) {
     $menuSources = @('OptionsWindow.cs', 'StartupOptions.cs', 'OptimizationSettings.cs', 'MultiCorePhysics.cs', 'RadiantVisibilityGraph.cs', 'AeroPowerCache.cs',
         'ShockConvectionCache.cs', 'RealPriorityFuel.cs', 'CollisionBodyCache.cs', 'FarMeshTransform.cs', 'FarStressCheck.cs',
         'FarCrossFlow.cs', 'FarVoxelPublication.cs', 'FarDebugVoxel.cs', 'FarVoxelEdges.cs').ForEach({ Join-Path $integration $_ })
+    $menuSources += Join-Path $integration 'DesktopGraphics.cs'
     $menuSources += Join-Path $PSScriptRoot 'RetooledRuntime.cs'
     $menuSources += Join-Path $PSScriptRoot 'RetooledOptions.cs'
-    & $compiler /nologo /noconfig /nostdlib /target:library /optimize+ /nowarn:0618 '/define:KOE_RETOOLED,SOE_CLOUD_RELEASE' `
+    dotnet $roslyn /langversion:7.3 /nologo /noconfig /nostdlib /target:library /optimize+ /nowarn:0618 '/define:KOE_RETOOLED,SOE_CLOUD_RELEASE' `
         "/out:$plugins/KOE.Retooled.Options.dll" $menuReferences $menuSources
     if ($LASTEXITCODE -ne 0) { throw "Retooled settings menu compilation failed ($LASTEXITCODE)" }
     foreach ($image in @('Close', 'KOE', 'MenuArtwork', 'OptionIcons', 'OptionRow', 'OptionTileGray',

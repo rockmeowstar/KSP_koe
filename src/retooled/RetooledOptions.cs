@@ -13,7 +13,7 @@ namespace Koe.Retooled
         internal static bool Enabled(string option)
         {
             bool enabled;
-            return !Values.Value.TryGetValue(option, out enabled) || enabled;
+            return Values.Value.TryGetValue(option, out enabled) ? enabled : option != "freeiva-hatch-visibility" && option != "freeiva-shared-speed";
         }
 
         internal static string StockCategory(string module)

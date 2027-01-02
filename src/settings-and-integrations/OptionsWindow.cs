@@ -90,7 +90,11 @@ namespace Soe.Menu
             new Option(Section.Bugfixes, BugIcon, StartupOptions.DeferredSsrCleanup, "Deferred SSR Cleanup",
                 "Releases reflection resources when Deferred removes a camera or its reflection component."),
             new Option(Section.FreeIva, 5, StartupOptions.FreeIvaRenderers, "Interior Renderers",
-                "Reuses a renderer list when entering or leaving an interior module."),
+                "While walking, renders connected cabins and skips selected stock and FAR instrument displays in disconnected cabins."),
+            new Option(Section.FreeIva, 5, StartupOptions.FreeIvaSpeed, "Shared Speed Readout",
+                "Reuses the same formatted speed within a frame while walking. Requires Interior Renderers."),
+            new Option(Section.FreeIva, 5, StartupOptions.FreeIvaPortals, "Hatch Visibility",
+                "While walking, hides props outside the view through paired hatches. Requires Interior Renderers. Experimental."),
             new Option(Section.FreeIva, 5, StartupOptions.FreeIvaHatches, "Hatch Connections",
                 "Combines repeated refreshes for the same hatch in the same frame."),
             new Option(Section.CameraTools, BugIcon, StartupOptions.CameraToolbar, "Toolbar Lifetime",
@@ -1193,7 +1197,7 @@ namespace Soe.Menu
             adapterReasons[StartupOptions.HorizonSeam] = AdapterReason(visual, "VisualBugfixes", StartupOptions.HorizonSeam);
             var interior = AdapterType(companion, "OptionalInteriorPatches")?.GetMethod("FreeIvaSupported",
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-            foreach (string key in new[] { StartupOptions.FreeIvaRenderers, StartupOptions.FreeIvaHatches })
+            foreach (string key in new[] { StartupOptions.FreeIvaRenderers, StartupOptions.FreeIvaSpeed, StartupOptions.FreeIvaPortals, StartupOptions.FreeIvaHatches })
             {
                 try
                 {

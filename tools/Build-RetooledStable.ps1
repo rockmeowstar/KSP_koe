@@ -106,7 +106,7 @@ Build 'KOE.Retooled.CloudVisual.dll' @($runtime, $options, "$integration/VisualB
     "$integration/ScattererEvaPortrait.cs",
     'src/retooled/cloud/CloudStartupOptions.cs') 'KOE_RETOOLED_CLOUD_VISUAL'
 
-$files = (SourceFiles $integration @('OptionalInteriorPatches', 'CameraToolsToolbar', 'PlanetShineLighting',
+$files = (SourceFiles $integration @('OptionalInteriorPatches', 'FreeIvaInteriorBlock', 'FreeIvaHatchGraph', 'FreeIvaPortalView', 'FreeIvaSpeedReadout', 'CameraToolsToolbar', 'PlanetShineLighting',
     'MethodContract')) + (SourceFiles $lifetime @('KerbalEngineerReloadLifetime',
     'KerbalEngineerSettingsLifetime', 'ShineFixInteriorLifetime')) + @($runtime, $options,
     'src/retooled/RetooledCompanionOptions.cs', 'src/retooled/RetooledImpactPuffLifetime.cs')
